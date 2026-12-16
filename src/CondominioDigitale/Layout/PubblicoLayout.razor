@@ -1,0 +1,41 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject Sessione Sessione
+
+@* Layout delle pagine aperte a tutti: accesso, iscrizione, recupero password, privacy. *@
+
+<div class="guscio-pubblico">
+    <header class="facciata-intestazione">
+        <a href="accedi" class="marchio marchio-grande" aria-label="Condominio Digitale">
+            <Logo Classe="marchio-logo" />
+            <span class="marchio-nome">Condominio <em>Digitale</em></span>
+        </a>
+    </header>
+    <main class="contenuto contenuto-pubblico">
+        @if (!Sessione.Pronta)
+        {
+            <Caricamento Testo="Un attimo…" />
+        }
+        else
+        {
+            @Body
+        }
+    </main>
+    <footer class="piede">
+        <a href="privacy">Informativa privacy</a>
+    </footer>
+</div>
+
+<Toasts />
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        Sessione.Cambiata += Aggiorna;
+        await Sessione.AssicuraInizializzataAsync();
+    }
+
+    private void Aggiorna() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Sessione.Cambiata -= Aggiorna;
+}

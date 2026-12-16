@@ -1,0 +1,27 @@
+@* Riga di un inquilino nelle liste dell'admin. *@
+<div class="persona @Classe" @onclick="AlTocco" role="@(AlTocco.HasDelegate ? "button" : null)">
+    <span class="avatar avatar-@(Utente.Stato.ToString().ToLowerInvariant())">@Formato.Iniziali(Utente.Nome)</span>
+    <span class="persona-corpo">
+        <span class="persona-nome">
+            @Utente.Nome
+            @if (Utente.Ruolo == RuoloUtente.Admin)
+            {
+                <span class="etichetta etichetta-admin">admin</span>
+            }
+        </span>
+        <span class="persona-dettagli">@Formato.Piano(Utente.Piano) · Int. @Utente.Interno</span>
+        <span class="persona-email">@Utente.Email</span>
+    </span>
+    @if (Utente.Stato != StatoUtente.Attivo)
+    {
+        <span class="etichetta etichetta-@(Utente.Stato.ToString().ToLowerInvariant())">@Formato.Stato(Utente.Stato)</span>
+    }
+    @Azioni
+</div>
+
+@code {
+    [Parameter, EditorRequired] public UtenteAdmin Utente { get; set; } = default!;
+    [Parameter] public RenderFragment? Azioni { get; set; }
+    [Parameter] public EventCallback AlTocco { get; set; }
+    [Parameter] public string? Classe { get; set; }
+}

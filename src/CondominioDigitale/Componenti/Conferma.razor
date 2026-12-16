@@ -1,0 +1,41 @@
+@* Foglio di conferma dal basso, per le azioni importanti. *@
+@if (Aperto)
+{
+    <div class="velo" @onclick="Annulla"></div>
+    <div class="foglio" role="dialog" aria-modal="true" aria-labelledby="conferma-titolo">
+        <div class="foglio-maniglia"></div>
+        <h2 id="conferma-titolo" class="titolo-sezione">@Titolo</h2>
+        @if (ChildContent is not null)
+        {
+            <div class="foglio-testo">@ChildContent</div>
+        }
+        <div class="foglio-azioni">
+            <button class="btn @(Pericolosa ? "btn-pericolo" : "btn-primario")" disabled="@InCorso" @onclick="Conferma_">
+                @(InCorso ? "Attendi…" : TestoConferma)
+            </button>
+            <button class="btn btn-testo" disabled="@InCorso" @onclick="Annulla">Annulla</button>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool Aperto { get; set; }
+    [Parameter] public EventCallback<bool> ApertoChanged { get; set; }
+    [Parameter] public string Titolo { get; set; } = "Sei sicuro?";
+    [Parameter] public string TestoConferma { get; set; } = "Conferma";
+    [Parameter] public bool Pericolosa { get; set; }
+    [Parameter] public EventCallback AllaConferma { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private bool InCorso;
+
+    private async Task Conferma_()
+    {
+        InCorso = true;
+        try { await AllaConferma.InvokeAsync(); }
+        finally { InCorso = false; }
+        await ApertoChanged.InvokeAsync(false);
+    }
+
+    private Task Annulla() => InCorso ? Task.CompletedTask : ApertoChanged.InvokeAsync(false);
+}

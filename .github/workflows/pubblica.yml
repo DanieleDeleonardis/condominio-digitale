@@ -1,0 +1,53 @@
+# Compila l'app Blazor e la pubblica su GitHub Pages a ogni push su main.
+# Si può anche lanciare a mano: Actions → "Pubblica su GitHub Pages" → Run workflow.
+name: Pubblica su GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  compila:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Compila e pubblica
+        run: dotnet publish src/CondominioDigitale/CondominioDigitale.csproj -c Release -o out
+
+      - name: Prepara per GitHub Pages
+        run: |
+          # Indirizzi diretti (es. /admin) serviti dall'app invece che da un errore 404
+          cp out/wwwroot/index.html out/wwwroot/404.html
+          # Senza questo file GitHub ignorerebbe la cartella _framework
+          touch out/wwwroot/.nojekyll
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: out/wwwroot
+
+  pubblica:
+    needs: compila
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

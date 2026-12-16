@@ -1,0 +1,54 @@
+@page "/"
+@inject Sessione Sessione
+
+<PageTitle>Condominio Digitale</PageTitle>
+
+<section class="benvenuto">
+    <p class="occhiello">@Formato.Saluto()</p>
+    <h1 class="titolo-pagina">@PrimoNome</h1>
+    <div class="targhetta targhetta-piccola">
+        <span class="targhetta-dettagli">@Formato.Piano(Sessione.Profilo!.Piano) · Interno @Sessione.Profilo.Interno</span>
+    </div>
+</section>
+
+@if (Sessione.Avviso is { } avviso)
+{
+    <p class="nota nota-info" @onclick="() => Sessione.Avviso = null">@avviso</p>
+}
+
+@if (Sessione.Admin)
+{
+    <a class="striscia-admin" href="admin">
+        <Icona Nome="chiave" />
+        <span>Pannello amministratore</span>
+        <Icona Nome="freccia" Classe="spingi-destra" />
+    </a>
+}
+
+<h2 class="titolo-sezione">Il palazzo</h2>
+<div class="griglia-sezioni">
+    @foreach (var s in Sezioni)
+    {
+        <div class="tessera tessera-presto">
+            <Icona Nome="@s.Icona" Classe="tessera-icona" />
+            <span class="tessera-titolo">@s.Titolo</span>
+            <span class="tessera-testo">@s.Testo</span>
+            <span class="timbro">In arrivo</span>
+        </div>
+    }
+</div>
+
+@code {
+    private string PrimoNome => Sessione.Profilo!.Nome.Split(' ')[0];
+
+    private sealed record Sezione(string Titolo, string Testo, string Icona);
+
+    private static readonly Sezione[] Sezioni =
+    [
+        new("Avvisi", "Comunicazioni dall'amministratore", "campana"),
+        new("Segnalazioni", "Guasti con foto e stato", "attrezzi"),
+        new("Chat", "La chiacchierata del palazzo", "chat"),
+        new("Bacheca", "Annunci tra vicini", "bacheca"),
+        new("Impianti", "QR code e storico interventi", "qr"),
+    ];
+}

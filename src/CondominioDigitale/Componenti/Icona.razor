@@ -1,0 +1,72 @@
+@* Icone a linea, disegnate a mano: nessuna libreria esterna. *@
+<svg class="icona @Classe" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor"
+     stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    @switch (Nome)
+    {
+        case "casa":
+            <path d="M3 10.5 12 3l9 7.5" /><path d="M5 9v11h14V9" /><path d="M10 20v-6h4v6" />
+            break;
+        case "persona":
+            <circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" />
+            break;
+        case "chiave":
+            <circle cx="8" cy="15" r="4" /><path d="m11 12 9-9" /><path d="m16 7 3 3" /><path d="m14 9 2 2" />
+            break;
+        case "campana":
+            <path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z" /><path d="M10 21a2 2 0 0 0 4 0" />
+            break;
+        case "attrezzi":
+            <path d="M14.7 6.3a4 4 0 0 0-5.4 5.2L3 17.8V21h3.2l6.3-6.3a4 4 0 0 0 5.2-5.4l-2.6 2.6-2.6-.6-.6-2.6z" />
+            break;
+        case "chat":
+            <path d="M4 5h16v11H9l-5 4z" />
+            break;
+        case "bacheca":
+            <rect x="3" y="4" width="18" height="16" rx="2" /><path d="M7 9h6" /><path d="M7 13h10" /><path d="M7 17h4" />
+            break;
+        case "qr":
+            <rect x="3" y="3" width="7" height="7" /><rect x="14" y="3" width="7" height="7" /><rect x="3" y="14" width="7" height="7" /><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3" />
+            break;
+        case "spunta":
+            <path d="m5 12.5 4.5 4.5L19 7.5" />
+            break;
+        case "x":
+            <path d="M6 6l12 12M18 6 6 18" />
+            break;
+        case "freccia":
+            <path d="m9 5 7 7-7 7" />
+            break;
+        case "indietro":
+            <path d="m15 5-7 7 7 7" />
+            break;
+        case "matita":
+            <path d="M4 20h4L19 9l-4-4L4 16z" /><path d="m13 7 4 4" />
+            break;
+        case "cestino":
+            <path d="M4 7h16" /><path d="M9 7V4h6v3" /><path d="M6 7l1 13h10l1-13" />
+            break;
+        case "occhio":
+            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" />
+            break;
+        case "clessidra":
+            <path d="M6 3h12M6 21h12" /><path d="M7 3c0 5 10 5 10 9s-10 4-10 9" /><path d="M17 3c0 5-10 5-10 9s10 4 10 9" />
+            break;
+        case "esci":
+            <path d="M15 4h4v16h-4" /><path d="M10 8l-4 4 4 4" /><path d="M6 12h11" />
+            break;
+        case "scudo":
+            <path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z" />
+            break;
+        case "busta":
+            <rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" />
+            break;
+        default:
+            <circle cx="12" cy="12" r="8" />
+            break;
+    }
+</svg>
+
+@code {
+    [Parameter, EditorRequired] public string Nome { get; set; } = "";
+    [Parameter] public string? Classe { get; set; }
+}

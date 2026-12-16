@@ -1,0 +1,19 @@
+{
+  "name": "Condominio Digitale",
+  "short_name": "Condominio",
+  "description": "L'app privata del nostro condominio.",
+  "lang": "it",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f3ece0",
+  "theme_color": "#1f2b25",
+  "prefer_related_applications": false,
+  "icons": [
+    { "src": "icone/icona-192.png", "type": "image/png", "sizes": "192x192", "purpose": "any" },
+    { "src": "icone/icona-512.png", "type": "image/png", "sizes": "512x512", "purpose": "any" },
+    { "src": "icone/icona-maskable-512.png", "type": "image/png", "sizes": "512x512", "purpose": "maskable" }
+  ]
+}

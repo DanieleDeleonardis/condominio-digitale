@@ -1,0 +1,12 @@
+bin/
+obj/
+out/
+*.user
+.vs/
+.vscode/
+.idea/
+*.swp
+.DS_Store
+# segreti: non devono mai finire nel repository
+.env
+*.env

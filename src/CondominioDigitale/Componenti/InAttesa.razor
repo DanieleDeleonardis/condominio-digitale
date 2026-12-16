@@ -1,0 +1,60 @@
+@inject Sessione Sessione
+@inject Toast Toast
+
+@* Schermata per chi è iscritto ma non ancora approvato (o è stato disattivato). *@
+
+<div class="guscio-pubblico">
+    <header class="facciata-intestazione">
+        <span class="marchio marchio-grande">
+            <Logo Classe="marchio-logo" />
+            <span class="marchio-nome">Condominio <em>Digitale</em></span>
+        </span>
+    </header>
+    <main class="contenuto contenuto-pubblico">
+        @if (Sessione.Profilo!.Stato == StatoUtente.Disattivato)
+        {
+            <section class="scheda attesa">
+                <div class="attesa-icona attesa-icona-spenta"><Icona Nome="chiave" /></div>
+                <h1 class="titolo-pagina">Accesso sospeso</h1>
+                <p>Il tuo account è stato disattivato dall'amministratore. Se pensi sia un errore, contattalo di persona.</p>
+                <button class="btn btn-testo" @onclick="Sessione.EsciAsync"><Icona Nome="esci" /> Esci</button>
+            </section>
+        }
+        else
+        {
+            <section class="scheda attesa">
+                <div class="attesa-icona"><Icona Nome="clessidra" /></div>
+                <p class="occhiello">Iscrizione ricevuta</p>
+                <h1 class="titolo-pagina">Ciao @PrimoNome, sei quasi dentro</h1>
+                <p>L'amministratore deve confermare che abiti qui. Appena approva la tua iscrizione potrai entrare.</p>
+
+                <div class="targhetta">
+                    <span class="targhetta-nome">@Sessione.Profilo.Nome</span>
+                    <span class="targhetta-dettagli">@Formato.Piano(Sessione.Profilo.Piano) · Interno @Sessione.Profilo.Interno</span>
+                </div>
+
+                <button class="btn btn-primario" disabled="@Controllo" @onclick="Ricontrolla">
+                    @(Controllo ? "Controllo…" : "Sono stato approvato?")
+                </button>
+                <button class="btn btn-testo" @onclick="Sessione.EsciAsync"><Icona Nome="esci" /> Esci</button>
+            </section>
+        }
+    </main>
+</div>
+
+@code {
+    private bool Controllo;
+    private string PrimoNome => Sessione.Profilo!.Nome.Split(' ')[0];
+
+    private async Task Ricontrolla()
+    {
+        Controllo = true;
+        try
+        {
+            await Sessione.CaricaProfiloAsync();
+            if (!Sessione.Attivo) Toast.Ok("Non ancora: riprova più tardi.");
+        }
+        catch (ErroreSupabase e) { Toast.Errore(e.Message); }
+        finally { Controllo = false; }
+    }
+}

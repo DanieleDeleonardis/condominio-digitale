@@ -1,0 +1,130 @@
+@page "/iscriviti"
+@layout PubblicoLayout
+@inject Sessione Sessione
+@inject SupabaseClient Supabase
+@inject NavigationManager Nav
+
+<PageTitle>Iscriviti · Condominio Digitale</PageTitle>
+
+@if (Inviata)
+{
+    <section class="scheda attesa">
+        <div class="attesa-icona"><Icona Nome="busta" /></div>
+        <p class="occhiello">Quasi fatto</p>
+        <h1 class="titolo-pagina">Controlla la tua email</h1>
+        <ol class="passi">
+            <li>Apri l'email che ti abbiamo mandato a <strong>@Email</strong> e tocca il link di conferma.</li>
+            <li>L'amministratore verificherà che abiti qui e approverà la tua iscrizione.</li>
+            <li>Poi potrai entrare con la tua email e password.</li>
+        </ol>
+        <p class="nota">Non trovi l'email? Guarda nella cartella spam.</p>
+        <a class="btn btn-secondario btn-largo" href="accedi">Torna all'accesso</a>
+    </section>
+}
+else
+{
+    <section class="scheda modulo-scheda">
+        <p class="occhiello">Nuovo inquilino</p>
+        <h1 class="titolo-pagina">Iscriviti</h1>
+        <p class="sottotitolo">Ti chiediamo solo quello che serve a riconoscerti come vicino.</p>
+
+        <form class="modulo" @onsubmit="Invia">
+            <label class="campo">
+                <span>Nome e cognome</span>
+                <input @bind="Nome" autocomplete="name" maxlength="60" required />
+            </label>
+            <label class="campo">
+                <span>Email</span>
+                <input type="email" @bind="Email" autocomplete="email" inputmode="email" required />
+            </label>
+            <label class="campo">
+                <span>Password <small>(almeno 8 caratteri)</small></span>
+                <input type="password" @bind="Password" autocomplete="new-password" minlength="8" required />
+            </label>
+
+            <div class="campi-affiancati">
+                <label class="campo">
+                    <span>Piano</span>
+                    <select @bind="Piano">
+                        @for (var p = 0; p <= 3; p++)
+                        {
+                            <option value="@p">@Formato.Piano(p)</option>
+                        }
+                    </select>
+                </label>
+                <label class="campo">
+                    <span>Interno</span>
+                    <input @bind="Interno" maxlength="10" placeholder="es. 5" required />
+                </label>
+            </div>
+
+            <label class="spunta">
+                <input type="checkbox" @bind="Privacy" />
+                <span>Ho letto l'<a href="privacy" target="_blank">informativa privacy</a> e accetto che i miei dati
+                      siano usati solo per la vita del condominio.</span>
+            </label>
+
+            @if (Errore is not null)
+            {
+                <p class="nota nota-errore" role="alert">@Errore</p>
+            }
+
+            <button type="submit" class="btn btn-primario btn-largo" disabled="@InCorso">
+                @(InCorso ? "Invio…" : "Invia richiesta")
+            </button>
+        </form>
+    </section>
+
+    <section class="invito">
+        <p>Hai già un account?</p>
+        <a class="btn btn-secondario btn-largo" href="accedi">Accedi</a>
+    </section>
+}
+
+@code {
+    private string Nome = "", Email = "", Password = "", Interno = "";
+    private int Piano = 1;
+    private bool Privacy, InCorso, Inviata;
+    private string? Errore;
+
+    protected override void OnInitialized()
+    {
+        if (Sessione.Collegato) Nav.NavigateTo("", replace: true);
+    }
+
+    private async Task Invia()
+    {
+        Errore = Valida();
+        if (Errore is not null) return;
+
+        InCorso = true;
+        try
+        {
+            var attivo = await Supabase.IscriviAsync(Email.Trim(), Password,
+                new { nome = Nome.Trim(), piano = Piano, interno = Interno.Trim() },
+                Nav.BaseUri);
+            if (attivo)
+            {
+                // Conferma email disattivata su Supabase: si entra subito (in attesa di approvazione).
+                await Sessione.CaricaProfiloAsync();
+                Nav.NavigateTo("");
+            }
+            else
+            {
+                Inviata = true;
+            }
+        }
+        catch (ErroreSupabase e) { Errore = e.Message; }
+        finally { InCorso = false; }
+    }
+
+    private string? Valida()
+    {
+        if (Nome.Trim().Length < 2) return "Scrivi nome e cognome.";
+        if (!Email.Contains('@')) return "Scrivi un indirizzo email valido.";
+        if (Password.Length < 8) return "La password deve avere almeno 8 caratteri.";
+        if (string.IsNullOrWhiteSpace(Interno)) return "Indica il numero del tuo interno.";
+        if (!Privacy) return "Per iscriverti devi accettare l'informativa privacy.";
+        return null;
+    }
+}

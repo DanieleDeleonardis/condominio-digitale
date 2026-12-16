@@ -1,0 +1,19 @@
+@inject Sessione Sessione
+
+@* Nasconde la pagina a chi non è admin. Solo comodità: il database rifiuta comunque le operazioni. *@
+@if (Sessione.Admin)
+{
+    @ChildContent
+}
+else
+{
+    <section class="scheda vuoto">
+        <h1 class="titolo-sezione">Area riservata</h1>
+        <p>Questa sezione è solo per l'amministratore.</p>
+        <a class="btn btn-secondario" href="">Torna a casa</a>
+    </section>
+}
+
+@code {
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

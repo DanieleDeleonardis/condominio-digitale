@@ -1,0 +1,96 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject Sessione Sessione
+@inject NavigationManager Nav
+
+@* Layout delle pagine riservate agli inquilini. Le pagine pubbliche usano PubblicoLayout. *@
+
+@if (!Sessione.Pronta)
+{
+    <Caricamento Testo="Apro il portone…" />
+}
+else if (!Sessione.Collegato)
+{
+    <Caricamento Testo="Ti porto all'accesso…" />
+}
+else if (Sessione.Profilo is null)
+{
+    <div class="pagina-centrata">
+        <div class="scheda vuoto">
+            <h1 class="titolo-sezione">Non riesco a caricare il tuo profilo</h1>
+            <p>@(Sessione.Avviso ?? "Controlla la connessione e riprova.")</p>
+            <button class="btn btn-primario" @onclick="Riprova">Riprova</button>
+            <button class="btn btn-testo" @onclick="Sessione.EsciAsync">Esci</button>
+        </div>
+    </div>
+}
+else if (!Sessione.Attivo)
+{
+    <InAttesa />
+}
+else
+{
+    <div class="guscio">
+        <header class="testata">
+            <a href="" class="marchio" aria-label="Condominio Digitale, home">
+                <Logo Classe="marchio-logo" />
+                <span class="marchio-nome">Condominio <em>Digitale</em></span>
+            </a>
+            <a href="profilo" class="avatar" title="Il tuo profilo">@Formato.Iniziali(Sessione.Profilo.Nome)</a>
+        </header>
+
+        <main class="contenuto">
+            @Body
+        </main>
+
+        <nav class="barra-schede" aria-label="Navigazione principale">
+            <NavLink href="" Match="NavLinkMatch.All" class="scheda-nav">
+                <Icona Nome="casa" /><span>Casa</span>
+            </NavLink>
+            @if (Sessione.Admin)
+            {
+                <NavLink href="admin" class="scheda-nav">
+                    <Icona Nome="chiave" /><span>Admin</span>
+                </NavLink>
+            }
+            <NavLink href="profilo" class="scheda-nav">
+                <Icona Nome="persona" /><span>Profilo</span>
+            </NavLink>
+        </nav>
+    </div>
+}
+
+<Toasts />
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        Sessione.Cambiata += Aggiorna;
+        await Sessione.AssicuraInizializzataAsync();
+        Controlla();
+    }
+
+    protected override void OnParametersSet() => Controlla();
+
+    private void Controlla()
+    {
+        if (Sessione.Pronta && !Sessione.Collegato)
+        {
+            var qui = Nav.ToBaseRelativePath(Nav.Uri);
+            Nav.NavigateTo(string.IsNullOrEmpty(qui) ? "accedi" : $"accedi?ritorno={Uri.EscapeDataString(qui)}", replace: true);
+        }
+    }
+
+    private async Task Riprova()
+    {
+        try { await Sessione.CaricaProfiloAsync(); }
+        catch (ErroreSupabase e) { Sessione.Avviso = e.Message; }
+    }
+
+    private void Aggiorna()
+    {
+        InvokeAsync(() => { StateHasChanged(); Controlla(); });
+    }
+
+    public void Dispose() => Sessione.Cambiata -= Aggiorna;
+}

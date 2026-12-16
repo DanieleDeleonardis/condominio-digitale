@@ -1,0 +1,146 @@
+@page "/profilo"
+@inject Sessione Sessione
+@inject SupabaseClient Supabase
+@inject Toast Toast
+@inject NavigationManager Nav
+
+<PageTitle>Profilo · Condominio Digitale</PageTitle>
+
+<section class="benvenuto">
+    <p class="occhiello">Il tuo profilo</p>
+    <h1 class="titolo-pagina">@P.Nome</h1>
+    <p class="sottotitolo">@Sessione.Utente?.Email @(P.IsAdmin ? " · amministratore" : "")</p>
+</section>
+
+<section class="scheda">
+    <div class="scheda-testata">
+        <h2 class="titolo-sezione">I tuoi dati</h2>
+        @if (!Modifica)
+        {
+            <button class="btn btn-piccolo btn-testo" @onclick="ApriModifica"><Icona Nome="matita" /> Modifica</button>
+        }
+    </div>
+
+    @if (Modifica)
+    {
+        <form class="modulo" @onsubmit="Salva">
+            <label class="campo">
+                <span>Nome e cognome</span>
+                <input @bind="Nome" maxlength="60" required />
+            </label>
+            <div class="campi-affiancati">
+                <label class="campo">
+                    <span>Piano</span>
+                    <select @bind="Piano">
+                        @for (var p = 0; p <= 3; p++)
+                        {
+                            <option value="@p">@Formato.Piano(p)</option>
+                        }
+                    </select>
+                </label>
+                <label class="campo">
+                    <span>Interno</span>
+                    <input @bind="Interno" maxlength="10" required />
+                </label>
+            </div>
+            <div class="riga-azioni">
+                <button type="submit" class="btn btn-primario" disabled="@InCorso">Salva</button>
+                <button type="button" class="btn btn-testo" @onclick="() => Modifica = false">Annulla</button>
+            </div>
+        </form>
+    }
+    else
+    {
+        <dl class="dati">
+            <dt>Piano</dt><dd>@Formato.Piano(P.Piano)</dd>
+            <dt>Interno</dt><dd>@P.Interno</dd>
+            <dt>Iscritto dal</dt><dd>@Formato.Data(P.CreatoIl)</dd>
+        </dl>
+    }
+</section>
+
+<section class="scheda">
+    <h2 class="titolo-sezione">Password</h2>
+    <form class="modulo" @onsubmit="CambiaPassword">
+        <label class="campo">
+            <span>Nuova password <small>(almeno 8 caratteri)</small></span>
+            <input type="password" @bind="NuovaPassword" autocomplete="new-password" minlength="8" />
+        </label>
+        <button type="submit" class="btn btn-secondario" disabled="@(InCorso || NuovaPassword.Length < 8)">Cambia password</button>
+    </form>
+</section>
+
+<section class="scheda">
+    <button class="btn btn-secondario btn-largo" @onclick="Sessione.EsciAsync"><Icona Nome="esci" /> Esci</button>
+</section>
+
+<section class="zona-pericolo">
+    <h2 class="titolo-sezione">Cancella il tuo account</h2>
+    <p>Elimina definitivamente il tuo account e i dati collegati. Non si può annullare.</p>
+    <button class="btn btn-pericolo-testo" @onclick="() => ChiediElimina = true"><Icona Nome="cestino" /> Elimina il mio account</button>
+    <p class="nota"><a href="privacy">Informativa privacy</a></p>
+</section>
+
+<Conferma @bind-Aperto="ChiediElimina" Titolo="Eliminare il tuo account?" TestoConferma="Sì, elimina tutto"
+          Pericolosa="true" AllaConferma="Elimina">
+    <p>Verranno cancellati il tuo profilo, i tuoi messaggi e i tuoi annunci. Per rientrare dovrai iscriverti di nuovo.</p>
+</Conferma>
+
+@code {
+    private Profilo P => Sessione.Profilo ?? new();
+    private bool Modifica, InCorso, ChiediElimina;
+    private string Nome = "", Interno = "", NuovaPassword = "";
+    private int Piano;
+
+    private void ApriModifica()
+    {
+        Nome = P.Nome; Interno = P.Interno; Piano = P.Piano;
+        Modifica = true;
+    }
+
+    private async Task Salva()
+    {
+        if (Nome.Trim().Length < 2 || string.IsNullOrWhiteSpace(Interno))
+        {
+            Toast.Errore("Nome e interno sono obbligatori.");
+            return;
+        }
+        InCorso = true;
+        try
+        {
+            await Supabase.AggiornaAsync($"profili?id=eq.{P.Id}",
+                new { nome = Nome.Trim(), piano = Piano, interno = Interno.Trim() });
+            await Sessione.CaricaProfiloAsync();
+            Modifica = false;
+            Toast.Ok("Dati aggiornati.");
+        }
+        catch (ErroreSupabase e) { Toast.Errore(e.Message); }
+        finally { InCorso = false; }
+    }
+
+    private async Task CambiaPassword()
+    {
+        InCorso = true;
+        try
+        {
+            await Supabase.CambiaPasswordAsync(NuovaPassword);
+            NuovaPassword = "";
+            Toast.Ok("Password cambiata.");
+        }
+        catch (ErroreSupabase e) { Toast.Errore(e.Message); }
+        finally { InCorso = false; }
+    }
+
+    private async Task Elimina()
+    {
+        try
+        {
+            // TODO fase 2: prima cancellare le proprie foto dal bucket "foto" tramite l'API Storage.
+            await Supabase.RpcAsync("elimina_mio_account");
+            await Sessione.DimenticaAsync();
+            Toast.Ok("Account eliminato. Arrivederci!");
+            Nav.NavigateTo("accedi");
+        }
+        catch (ErroreSupabase e) { Toast.Errore(e.Message); }
+    }
+}

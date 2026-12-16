@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="it">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Condominio Digitale</title>
+    <base href="/" />
+    <script>
+        // Su GitHub Pages l'app vive in /<nome-repository>/: la base si calcola qui,
+        // così index.html resta identico a quello pubblicato (e il service worker lo verifica).
+        if (location.hostname.endsWith('github.io')) {
+            document.querySelector('base').href = '/' + location.pathname.split('/')[1] + '/';
+        }
+    </script>
+    <meta name="description" content="L'app privata del nostro condominio: avvisi, segnalazioni, chat e bacheca." />
+    <meta name="theme-color" content="#1f2b25" />
+    <meta name="color-scheme" content="light" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Condominio" />
+    <link rel="preload" id="webassembly" />
+    <link rel="preload" href="fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="fonts/figtree.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="css/app.css" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="icone/icona.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="icone/apple-touch-icon.png" />
+    <script type="importmap"></script>
+</head>
+
+<body>
+    <div id="app">
+        <div class="avvio">
+            <svg viewBox="0 0 64 64" aria-hidden="true">
+                <path d="M10 22 L32 8 L54 22" fill="none" stroke="#b8492f" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
+                <rect x="14" y="22" width="36" height="36" rx="3" fill="#1f2b25" />
+                <g fill="#f3ece0" opacity=".85">
+                    <rect x="19" y="27" width="6" height="5" rx="1" /><rect x="29" y="27" width="6" height="5" rx="1" /><rect x="39" y="27" width="6" height="5" rx="1" />
+                    <rect x="19" y="36" width="6" height="5" rx="1" /><rect x="29" y="36" width="6" height="5" rx="1" />
+                    <rect x="19" y="45" width="6" height="5" rx="1" /><rect x="29" y="45" width="6" height="5" rx="1" /><rect x="39" y="45" width="6" height="5" rx="1" />
+                </g>
+                <rect x="39" y="36" width="6" height="5" rx="1" fill="#e0a83b" />
+            </svg>
+            <div class="avvio-barra"></div>
+        </div>
+    </div>
+
+    <div id="aggiornamento" role="status">
+        Nuova versione pronta
+        <button type="button" id="aggiorna-ora">Aggiorna</button>
+    </div>
+
+    <div id="blazor-error-ui">
+        Si è verificato un errore imprevisto.
+        <a href="." class="reload">Ricarica</a>
+        <span class="dismiss">✕</span>
+    </div>
+
+    <script src="_framework/blazor.webassembly#[.{fingerprint}].js"></script>
+    <script src="js/pwa.js"></script>
+</body>
+
+</html>

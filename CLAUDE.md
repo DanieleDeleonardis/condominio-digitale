@@ -1,0 +1,65 @@
+# Condominio Digitale — istruzioni per Claude
+
+PWA privata per un condominio di 12 appartamenti su 3 piani. Interfaccia **tutta in italiano**, **mobile-first**.
+Il proprietario (Daniele) è l'unico admin e sviluppa **solo dal telefono (Pixel)**: niente PC, niente build locali.
+Analisi completa: https://claude.ai/artifact/L6gUHP8dfrrEAYcFz7qQNv
+
+## Decisioni prese (non rimetterle in discussione senza che lo chieda)
+
+- **Stack:** Blazor WebAssembly su .NET 10 (C#) + Supabase (auth, Postgres, realtime per la chat, storage foto).
+- **Pubblicazione:** GitHub Actions (`.github/workflows/pubblica.yml`) compila e pubblica su GitHub Pages a ogni push su `main`.
+- **Grafica:** mobile-first, stile "Intonaco e cotto" (vedi `wwwroot/css/app.css`): Fraunces per i titoli, Figtree per il testo,
+  font ospitati in `wwwroot/fonts`. Icone SVG disegnate in `Componenti/Icona.razor`. Nessuna libreria UI esterna.
+- **Ruoli:** `inquilino` e `admin`. Chi si iscrive (nome, email, piano, interno) resta `in_attesa` finché l'admin non approva.
+  Stati: `in_attesa`, `attivo`, `disattivato` (trasloco).
+- **Sicurezza:** i permessi sono applicati con **Row Level Security** in Supabase, non solo nascondendo pulsanti.
+  Nel codice va **solo la chiave pubblica** (anon/publishable) in `wwwroot/appsettings.json`. **Mai la service_role.**
+- **Privacy:** solo i dati necessari; informativa breve (`Pages/Privacy.razor`) accettata all'iscrizione;
+  cancellazione dell'account dall'utente (Profilo) o dall'admin. L'email dei vicini non è leggibile (GRANT per colonna):
+  la vede solo l'admin tramite `admin_elenco_utenti()`.
+- **Funzioni:** avvisi con conferma di lettura; segnalazioni con foto e stati (ricevuta, presa in carico, tecnico chiamato,
+  risolta); chat comune; bacheca tra vicini; pannello admin (iscrizioni in attesa, inquilini, segnalazioni aperte, avvisi non letti).
+- **Punto forte:** QR code su ascensore, cancello, garage… aprono una segnalazione con il luogo già compilato,
+  pulsante "Succede anche a me" contro i doppioni, storico interventi per ogni impianto.
+
+## Fasi
+
+1. ✅ Base, iscrizione, approvazione, pannello inquilini
+2. Avvisi e segnalazioni (con foto)
+3. Chat e bacheca
+4. QR code e storico impianti
+5. Notifiche push e test con 2-3 vicini
+
+## Struttura
+
+```
+supabase/schema.sql        schema completo: tabelle, RLS, funzioni admin, storage, realtime (rieseguibile)
+supabase/primo-admin.sql   rende admin il primo utente
+src/CondominioDigitale/
+  Servizi/SupabaseClient.cs   client minimo su HttpClient: Auth (/auth/v1) e REST (/rest/v1, RPC)
+  Servizi/Sessione.cs         utente collegato + profilo; gestisce i link email (#access_token=…)
+  Servizi/ErroreSupabase.cs   traduce gli errori in italiano
+  Modelli/Modelli.cs          classi C# delle tabelle (snake_case via Servizi/Json.cs)
+  Layout/MainLayout.razor     pagine riservate: guardia accesso/approvazione, barra schede in basso
+  Layout/PubblicoLayout.razor accesso, iscrizione, recupero password, privacy
+  Pages/…                     pagine; Pages/Admin/… area admin (protetta anche lato DB)
+  wwwroot/                    index.html, css, font, icone, manifest, service worker
+```
+
+## Regole per lavorare su questo progetto
+
+- **Niente build locale per l'utente**: ogni modifica deve compilare in CI. Prima di consegnare, se possibile,
+  esegui `dotnet build` / `dotnet publish -c Release` nel container.
+- **Database:** ogni nuova tabella va aggiunta a `supabase/schema.sql` con RLS attiva e policy esplicite, in forma
+  **rieseguibile** (`if not exists`, `drop policy if exists`, `create or replace`). Le funzioni di controllo sono
+  `utente_attivo()` e `utente_admin()`. Le operazioni admin delicate passano da funzioni `security definer` che
+  verificano `utente_admin()`. Se cambi lo schema, di' all'utente di rilanciare lo script nell'SQL Editor.
+- Su `profili` i GRANT sono per colonna: nelle query elenca le colonne (`Profilo.Colonne`), non usare `select=*`.
+- Testo dell'interfaccia, commenti e messaggi d'errore in italiano. Date formattate con `Servizi/Formato.cs`
+  (`InvariantGlobalization` è attivo).
+- Le istruzioni per l'utente devono essere eseguibili da telefono (GitHub web/app, dashboard Supabase nel browser).
+- Supabase non permette di cancellare file dello storage via SQL: prima di eliminare un account (fase 2 in poi)
+  l'app deve cancellare le foto dell'utente dal bucket `foto` con l'API Storage (vedi i TODO in `IlMioProfilo.razor`
+  e `Admin/Inquilini.razor`).
+- GitHub Pages: la base dell'app (`/<nome-repo>/`) è calcolata in `index.html`; non modificare `index.html`
+  dopo la pubblicazione (il service worker ne verifica l'integrità).

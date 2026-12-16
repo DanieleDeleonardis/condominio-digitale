@@ -1,0 +1,85 @@
+@page "/accedi"
+@layout PubblicoLayout
+@inject Sessione Sessione
+@inject SupabaseClient Supabase
+@inject NavigationManager Nav
+
+<PageTitle>Accedi · Condominio Digitale</PageTitle>
+
+@if (!Supabase.Configurato)
+{
+    <section class="scheda avviso-configurazione">
+        <h1 class="titolo-sezione">App da collegare</h1>
+        <p>Manca la configurazione di Supabase. Apri <code>src/CondominioDigitale/wwwroot/appsettings.json</code>
+           su GitHub e incolla l'URL del progetto e la chiave pubblica.</p>
+    </section>
+}
+
+<section class="scheda modulo-scheda">
+    <p class="occhiello">Bentornato</p>
+    <h1 class="titolo-pagina">Entra nel palazzo</h1>
+
+    @if (Sessione.Avviso is { } avviso)
+    {
+        <p class="nota nota-info">@avviso</p>
+    }
+
+    <form class="modulo" @onsubmit="Invia">
+        <label class="campo">
+            <span>Email</span>
+            <input type="email" @bind="Email" autocomplete="email" inputmode="email" required />
+        </label>
+        <label class="campo">
+            <span>Password</span>
+            <input type="password" @bind="Password" autocomplete="current-password" required />
+        </label>
+
+        @if (Errore is not null)
+        {
+            <p class="nota nota-errore" role="alert">@Errore</p>
+        }
+
+        <button type="submit" class="btn btn-primario btn-largo" disabled="@InCorso">
+            @(InCorso ? "Accesso in corso…" : "Accedi")
+        </button>
+    </form>
+
+    <div class="collegamenti">
+        <a href="recupera-password">Password dimenticata?</a>
+    </div>
+</section>
+
+<section class="invito">
+    <p>Abiti nel condominio e non hai ancora un account?</p>
+    <a class="btn btn-secondario btn-largo" href="iscriviti">Iscriviti</a>
+</section>
+
+@code {
+    [SupplyParameterFromQuery(Name = "ritorno")] public string? Ritorno { get; set; }
+
+    private string Email = "", Password = "";
+    private string? Errore;
+    private bool InCorso;
+
+    protected override void OnInitialized()
+    {
+        if (Sessione.Collegato) Nav.NavigateTo(Destinazione, replace: true);
+    }
+
+    private string Destinazione =>
+        !string.IsNullOrEmpty(Ritorno) && !Ritorno.Contains("://") && !Ritorno.StartsWith("//") ? Ritorno : "";
+
+    private async Task Invia()
+    {
+        Errore = null;
+        Sessione.Avviso = null;
+        InCorso = true;
+        try
+        {
+            await Sessione.AccediAsync(Email, Password);
+            Nav.NavigateTo(Destinazione);
+        }
+        catch (ErroreSupabase e) { Errore = e.Message; }
+        finally { InCorso = false; }
+    }
+}

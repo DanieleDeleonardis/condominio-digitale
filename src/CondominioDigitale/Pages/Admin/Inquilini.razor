@@ -1,0 +1,292 @@
+@page "/admin/inquilini"
+@inject SupabaseClient Supabase
+@inject Sessione Sessione
+@inject Toast Toast
+
+<PageTitle>Inquilini · Condominio Digitale</PageTitle>
+
+<SoloAdmin>
+    <section class="benvenuto">
+        <a class="link-indietro" href="admin"><Icona Nome="indietro" /> Pannello</a>
+        <h1 class="titolo-pagina">Inquilini</h1>
+        @if (Utenti is not null)
+        {
+            <p class="sottotitolo">@Utenti.Count(u => u.Stato == StatoUtente.Attivo) attivi in @Appartamenti appartamenti</p>
+        }
+    </section>
+
+    @if (Utenti is null)
+    {
+        <Caricamento Testo="Suono ai citofoni…" />
+    }
+    else
+    {
+        @* ---- La facciata: ogni finestra è un interno ---- *@
+        <figure class="facciata" aria-label="Facciata del palazzo">
+            <div class="facciata-tetto"></div>
+            @foreach (var piano in Piani)
+            {
+                <div class="facciata-piano">
+                    <span class="facciata-numero">@Formato.PianoBreve(piano.Numero)</span>
+                    <div class="facciata-finestre">
+                        @foreach (var interno in piano.Interni)
+                        {
+                            var stato = StatoInterno(interno.Persone);
+                            var scelto = FiltroInterno == (piano.Numero, interno.Numero);
+                            <button class="finestra finestra-@stato @(scelto ? "finestra-scelta" : "")"
+                                    @onclick="() => ScegliInterno(piano.Numero, interno.Numero)"
+                                    title="Interno @interno.Numero: @string.Join(", ", interno.Persone.Select(u => u.Nome))">
+                                <span class="finestra-vetro"></span>
+                                <span class="finestra-numero">@interno.Numero</span>
+                            </button>
+                        }
+                    </div>
+                </div>
+            }
+            <div class="facciata-base"></div>
+            <figcaption class="legenda">
+                <span><i class="punto punto-attivo"></i>abitato</span>
+                <span><i class="punto punto-attesa"></i>in attesa</span>
+                <span><i class="punto punto-spento"></i>disattivato</span>
+            </figcaption>
+        </figure>
+
+        @* ---- Filtri ---- *@
+        <div class="filtri" role="tablist">
+            @foreach (var (etichetta, valore) in Filtri)
+            {
+                var n = valore is null ? Utenti.Count : Utenti.Count(u => u.Stato == valore);
+                <button class="filtro @(FiltroStato == valore && FiltroInterno is null ? "filtro-attivo" : "")"
+                        @onclick="() => { FiltroStato = valore; FiltroInterno = null; }">
+                    @etichetta <span class="filtro-n">@n</span>
+                </button>
+            }
+        </div>
+
+        @if (FiltroInterno is { } fi)
+        {
+            <p class="nota">Interno @fi.Interno, @Formato.Piano(fi.Piano).
+                <button class="btn-link" @onclick="() => FiltroInterno = null">Mostra tutti</button></p>
+        }
+
+        <div class="lista">
+            @foreach (var u in Visibili)
+            {
+                <SchedaUtente Utente="u" @key="u.Id" AlTocco="() => Apri(u)" Classe="persona-toccabile">
+                    <Azioni><Icona Nome="freccia" Classe="persona-freccia" /></Azioni>
+                </SchedaUtente>
+            }
+            @if (!Visibili.Any())
+            {
+                <p class="nota">Nessuno qui.</p>
+            }
+        </div>
+    }
+
+    @* ---- Foglio azioni sull'inquilino scelto ---- *@
+    @if (Scelto is { } s)
+    {
+        <div class="velo" @onclick="Chiudi"></div>
+        <div class="foglio" role="dialog" aria-modal="true" aria-label="Azioni su @s.Nome">
+            <div class="foglio-maniglia"></div>
+            <SchedaUtente Utente="s" />
+
+            @if (InModifica)
+            {
+                <form class="modulo" @onsubmit="SalvaDati">
+                    <label class="campo">
+                        <span>Nome e cognome</span>
+                        <input @bind="Nome" maxlength="60" required />
+                    </label>
+                    <div class="campi-affiancati">
+                        <label class="campo">
+                            <span>Piano</span>
+                            <select @bind="Piano">
+                                @for (var p = 0; p <= 3; p++)
+                                {
+                                    <option value="@p">@Formato.Piano(p)</option>
+                                }
+                            </select>
+                        </label>
+                        <label class="campo">
+                            <span>Interno</span>
+                            <input @bind="Interno" maxlength="10" required />
+                        </label>
+                    </div>
+                    <div class="riga-azioni">
+                        <button type="submit" class="btn btn-primario" disabled="@InCorso">Salva</button>
+                        <button type="button" class="btn btn-testo" @onclick="() => InModifica = false">Annulla</button>
+                    </div>
+                </form>
+            }
+            else if (DaEliminare)
+            {
+                <div class="foglio-testo">
+                    <p><strong>Eliminare definitivamente l'account di @s.Nome?</strong></p>
+                    <p>Verranno cancellati profilo, messaggi e annunci. Se ha solo traslocato, puoi limitarti a disattivarlo.</p>
+                </div>
+                <div class="foglio-azioni">
+                    <button class="btn btn-pericolo" disabled="@InCorso" @onclick="Elimina">Sì, elimina</button>
+                    <button class="btn btn-testo" @onclick="() => DaEliminare = false">Annulla</button>
+                </div>
+            }
+            else
+            {
+                var sonoIo = s.Id == Sessione.Utente?.Id;
+                <div class="menu-azioni">
+                    @if (s.Stato == StatoUtente.InAttesa)
+                    {
+                        <button class="voce voce-evidenza" disabled="@InCorso" @onclick="() => ImpostaStato(StatoUtente.Attivo)">
+                            <Icona Nome="spunta" /> Approva iscrizione
+                        </button>
+                    }
+                    <button class="voce" @onclick="ApriModifica"><Icona Nome="matita" /> Modifica nome, piano, interno</button>
+                    @if (!sonoIo)
+                    {
+                        @if (s.Stato == StatoUtente.Attivo)
+                        {
+                            <button class="voce" disabled="@InCorso" @onclick="() => ImpostaStato(StatoUtente.Disattivato)">
+                                <Icona Nome="chiave" /> Disattiva (trasloco)
+                            </button>
+                            <button class="voce" disabled="@InCorso" @onclick="CambiaRuolo">
+                                <Icona Nome="scudo" /> @(s.Ruolo == RuoloUtente.Admin ? "Togli ruolo admin" : "Nomina amministratore")
+                            </button>
+                        }
+                        else if (s.Stato == StatoUtente.Disattivato)
+                        {
+                            <button class="voce" disabled="@InCorso" @onclick="() => ImpostaStato(StatoUtente.Attivo)">
+                                <Icona Nome="spunta" /> Riattiva
+                            </button>
+                        }
+                        <button class="voce voce-pericolo" @onclick="() => DaEliminare = true">
+                            <Icona Nome="cestino" /> Elimina account e dati
+                        </button>
+                    }
+                    else
+                    {
+                        <p class="nota">Questo sei tu. Per il tuo account usa la pagina Profilo.</p>
+                    }
+                </div>
+                <button class="btn btn-testo btn-largo" @onclick="Chiudi">Chiudi</button>
+            }
+        </div>
+    }
+</SoloAdmin>
+
+@code {
+    private List<UtenteAdmin>? Utenti;
+    private UtenteAdmin? Scelto;
+    private StatoUtente? FiltroStato;
+    private (int Piano, string Interno)? FiltroInterno;
+    private bool InCorso, InModifica, DaEliminare;
+    private string Nome = "", Interno = "";
+    private int Piano;
+
+    private static readonly (string, StatoUtente?)[] Filtri =
+    [
+        ("Tutti", null), ("Attivi", StatoUtente.Attivo), ("In attesa", StatoUtente.InAttesa), ("Disattivati", StatoUtente.Disattivato),
+    ];
+
+    private sealed record InternoVista(string Numero, List<UtenteAdmin> Persone);
+    private sealed record PianoVista(int Numero, List<InternoVista> Interni);
+
+    /// <summary>Piani dall'alto in basso, ognuno con i suoi interni (ordinati per numero).</summary>
+    private IEnumerable<PianoVista> Piani =>
+        Utenti!
+            .GroupBy(u => (int)u.Piano)
+            .OrderByDescending(g => g.Key)
+            .Select(g => new PianoVista(g.Key, g
+                .GroupBy(u => u.Interno.Trim().ToUpperInvariant())
+                .OrderBy(i => int.TryParse(i.Key, out var n) ? n : int.MaxValue).ThenBy(i => i.Key)
+                .Select(i => new InternoVista(i.Key, i.ToList()))
+                .ToList()));
+
+    private int Appartamenti => Utenti!.Where(u => u.Stato == StatoUtente.Attivo)
+        .Select(u => (u.Piano, u.Interno.Trim().ToUpperInvariant())).Distinct().Count();
+
+    private static string StatoInterno(IEnumerable<UtenteAdmin> persone) =>
+        persone.Any(u => u.Stato == StatoUtente.Attivo) ? "accesa"
+        : persone.Any(u => u.Stato == StatoUtente.InAttesa) ? "attesa" : "spenta";
+
+    private IEnumerable<UtenteAdmin> Visibili =>
+        FiltroInterno is { } fi
+            ? Utenti!.Where(u => u.Piano == fi.Piano && u.Interno.Trim().ToUpperInvariant() == fi.Interno)
+            : Utenti!.Where(u => FiltroStato is null || u.Stato == FiltroStato);
+
+    protected override Task OnInitializedAsync() => Carica();
+
+    private async Task Carica()
+    {
+        try
+        {
+            Utenti = await Supabase.RpcAsync<List<UtenteAdmin>>("admin_elenco_utenti") ?? [];
+            if (Scelto is not null) Scelto = Utenti.FirstOrDefault(u => u.Id == Scelto.Id);
+        }
+        catch (ErroreSupabase e) { Toast.Errore(e.Message); Utenti ??= []; }
+    }
+
+    private void ScegliInterno(int piano, string interno) =>
+        FiltroInterno = FiltroInterno == (piano, interno) ? null : (piano, interno);
+
+    private void Apri(UtenteAdmin u)
+    {
+        Scelto = u;
+        InModifica = DaEliminare = false;
+    }
+
+    private void Chiudi() { if (!InCorso) Scelto = null; }
+
+    private void ApriModifica()
+    {
+        Nome = Scelto!.Nome; Piano = Scelto.Piano; Interno = Scelto.Interno;
+        InModifica = true;
+    }
+
+    private Task SalvaDati() => Esegui(async u =>
+    {
+        if (Nome.Trim().Length < 2 || string.IsNullOrWhiteSpace(Interno))
+            throw new ErroreSupabase("Nome e interno sono obbligatori.");
+        await Supabase.AggiornaAsync($"profili?id=eq.{u.Id}", new { nome = Nome.Trim(), piano = Piano, interno = Interno.Trim() });
+        InModifica = false;
+        return "Dati aggiornati.";
+    });
+
+    private Task ImpostaStato(StatoUtente stato) => Esegui(async u =>
+    {
+        await Supabase.RpcAsync("admin_imposta_stato", new { p_utente = u.Id, p_stato = stato });
+        return stato switch
+        {
+            StatoUtente.Attivo when u.Stato == StatoUtente.InAttesa => $"{u.Nome} ora può entrare.",
+            StatoUtente.Attivo => $"{u.Nome} è stato riattivato.",
+            _ => $"{u.Nome} è stato disattivato.",
+        };
+    });
+
+    private Task CambiaRuolo() => Esegui(async u =>
+    {
+        var nuovo = u.Ruolo == RuoloUtente.Admin ? RuoloUtente.Inquilino : RuoloUtente.Admin;
+        await Supabase.RpcAsync("admin_imposta_ruolo", new { p_utente = u.Id, p_ruolo = nuovo });
+        return nuovo == RuoloUtente.Admin ? $"{u.Nome} ora è amministratore." : $"{u.Nome} non è più amministratore.";
+    });
+
+    private Task Elimina() => Esegui(async u =>
+    {
+        // TODO fase 2: prima cancellare le sue foto dal bucket "foto" tramite l'API Storage.
+        await Supabase.RpcAsync("admin_elimina_utente", new { p_utente = u.Id });
+        Scelto = null;
+        return "Account eliminato.";
+    });
+
+    private async Task Esegui(Func<UtenteAdmin, Task<string>> azione)
+    {
+        if (Scelto is null) return;
+        InCorso = true;
+        try
+        {
+            Toast.Ok(await azione(Scelto));
+            await Carica();
+        }
+        catch (ErroreSupabase e) { Toast.Errore(e.Message); }
+        finally { InCorso = false; }
+    }
+}
