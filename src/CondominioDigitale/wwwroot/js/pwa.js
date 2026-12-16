@@ -4,9 +4,12 @@
 
     const banner = document.getElementById('aggiornamento');
     let ricaricando = false;
+    // Alla prima visita il service worker prende il controllo della pagina (clients.claim):
+    // in quel caso non si ricarica, altrimenti si perderebbe quello che l'utente sta scrivendo.
+    const avevaController = !!navigator.serviceWorker.controller;
 
     navigator.serviceWorker.addEventListener('controllerchange', function () {
-        if (ricaricando) return;
+        if (ricaricando || !avevaController) return;
         ricaricando = true;
         location.reload();
     });
