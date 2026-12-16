@@ -5,14 +5,8 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Condominio Digitale</title>
+    <!-- Su GitHub Pages il workflow sostituisce "/" con "/<nome-repository>/" -->
     <base href="/" />
-    <script>
-        // Su GitHub Pages l'app vive in /<nome-repository>/: la base si calcola qui,
-        // così index.html resta identico a quello pubblicato (e il service worker lo verifica).
-        if (location.hostname.endsWith('github.io')) {
-            document.querySelector('base').href = '/' + location.pathname.split('/')[1] + '/';
-        }
-    </script>
     <meta name="description" content="L'app privata del nostro condominio: avvisi, segnalazioni, chat e bacheca." />
     <meta name="theme-color" content="#1f2b25" />
     <meta name="color-scheme" content="light" />

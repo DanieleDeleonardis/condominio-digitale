@@ -31,6 +31,24 @@ jobs:
 
       - name: Prepara per GitHub Pages
         run: |
+          cd out/wwwroot
+          # L'app vive in /<nome-repository>/: imposta la base e aggiorna l'impronta di index.html
+          # che il service worker verifica (altrimenti l'installazione offline fallirebbe).
+          python3 - "${{ github.event.repository.name }}" <<'PY'
+          import base64, hashlib, json, re, sys
+          repo = sys.argv[1]
+          html = open("index.html", encoding="utf-8").read()
+          assert '<base href="/" />' in html, "tag <base> non trovato"
+          html = html.replace('<base href="/" />', f'<base href="/{repo}/" />')
+          open("index.html", "w", encoding="utf-8").write(html)
+          impronta = "sha256-" + base64.b64encode(hashlib.sha256(html.encode("utf-8")).digest()).decode()
+          sw = open("service-worker-assets.js", encoding="utf-8").read()
+          sw, n = re.subn(r'("hash":\s*")[^"]*(",\s*"url":\s*"index\.html")', lambda m: m.group(1) + impronta + m.group(2), sw)
+          assert n == 1, "voce index.html non trovata in service-worker-assets.js"
+          open("service-worker-assets.js", "w", encoding="utf-8").write(sw)
+          PY
+          rm -f index.html.br index.html.gz service-worker-assets.js.br service-worker-assets.js.gz
+          cd ../..
           # Indirizzi diretti (es. /admin) serviti dall'app invece che da un errore 404
           cp out/wwwroot/index.html out/wwwroot/404.html
           # Senza questo file GitHub ignorerebbe la cartella _framework

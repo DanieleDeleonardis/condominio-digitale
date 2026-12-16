@@ -61,5 +61,5 @@ src/CondominioDigitale/
 - Supabase non permette di cancellare file dello storage via SQL: prima di eliminare un account (fase 2 in poi)
   l'app deve cancellare le foto dell'utente dal bucket `foto` con l'API Storage (vedi i TODO in `IlMioProfilo.razor`
   e `Admin/Inquilini.razor`).
-- GitHub Pages: la base dell'app (`/<nome-repo>/`) è calcolata in `index.html`; non modificare `index.html`
-  dopo la pubblicazione (il service worker ne verifica l'integrità).
+- GitHub Pages: in `index.html` la base resta `<base href="/" />`; il workflow la sostituisce con `/<nome-repo>/`
+  e ricalcola l'impronta di `index.html` in `service-worker-assets.js`. Se cambi il tag `<base>`, aggiorna anche il workflow.
