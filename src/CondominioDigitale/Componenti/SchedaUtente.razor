@@ -1,21 +1,28 @@
-@* Riga di un inquilino nelle liste dell'admin. *@
-<div class="persona @Classe" @onclick="AlTocco" role="@(AlTocco.HasDelegate ? "button" : null)">
+@* Riga di un inquilino nelle liste dell'admin, nello stile di un elenco movimenti. *@
+<div class="riga @(AlTocco.HasDelegate ? "riga-toccabile" : "")" @onclick="AlTocco" role="@(AlTocco.HasDelegate ? "button" : null)">
     <span class="avatar avatar-@(Utente.Stato.ToString().ToLowerInvariant())">@Formato.Iniziali(Utente.Nome)</span>
-    <span class="persona-corpo">
-        <span class="persona-nome">
+    <span class="riga-corpo">
+        <span class="riga-titolo">
             @Utente.Nome
             @if (Utente.Ruolo == RuoloUtente.Admin)
             {
-                <span class="etichetta etichetta-admin">admin</span>
+                <span class="pillola pillola-admin">Admin</span>
             }
         </span>
-        <span class="persona-dettagli">@Formato.Piano(Utente.Piano) · Int. @Utente.Interno</span>
-        <span class="persona-email">@Utente.Email</span>
+        <span class="riga-sotto">@Utente.Email</span>
     </span>
-    @if (Utente.Stato != StatoUtente.Attivo)
-    {
-        <span class="etichetta etichetta-@(Utente.Stato.ToString().ToLowerInvariant())">@Formato.Stato(Utente.Stato)</span>
-    }
+    <span class="riga-destra">
+        @if (Utente.Stato == StatoUtente.Attivo)
+        {
+            <span class="riga-valore">Int. @Utente.Interno</span>
+            <span class="riga-nota">@Formato.Piano(Utente.Piano)</span>
+        }
+        else
+        {
+            <span class="pillola @(Utente.Stato == StatoUtente.InAttesa ? "pillola-attesa" : "pillola-spenta")">@Formato.Stato(Utente.Stato)</span>
+            <span class="riga-nota">Int. @Utente.Interno · @Formato.PianoBreve(Utente.Piano)</span>
+        }
+    </span>
     @Azioni
 </div>
 
@@ -23,5 +30,4 @@
     [Parameter, EditorRequired] public UtenteAdmin Utente { get; set; } = default!;
     [Parameter] public RenderFragment? Azioni { get; set; }
     [Parameter] public EventCallback AlTocco { get; set; }
-    [Parameter] public string? Classe { get; set; }
 }

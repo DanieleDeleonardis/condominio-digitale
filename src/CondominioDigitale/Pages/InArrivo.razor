@@ -1,0 +1,37 @@
+@page "/avvisi"
+@page "/segnalazioni"
+@page "/chat"
+@page "/bacheca"
+@page "/impianti"
+@page "/scansiona"
+@inject NavigationManager Nav
+
+@* Segnaposto per le sezioni delle prossime fasi. *@
+
+<PageTitle>@S.Titolo · Condominio Digitale</PageTitle>
+
+<a class="link-indietro" href=""><Icona Nome="indietro" /> @S.Titolo</a>
+
+<section class="scheda vuoto">
+    <div class="attesa-icona"><Icona Nome="@S.Icona" /></div>
+    <h1 class="titolo-sezione">In arrivo</h1>
+    <p>@S.Testo</p>
+    <span class="pillola">Fase @S.Fase</span>
+</section>
+
+@code {
+    private sealed record Sezione(string Titolo, string Icona, string Testo, int Fase);
+
+    private static readonly Dictionary<string, Sezione> Sezioni = new()
+    {
+        ["avvisi"] = new("Avvisi", "megafono", "Le comunicazioni dell'amministratore, con la conferma di lettura.", 2),
+        ["segnalazioni"] = new("Segnalazioni", "attrezzi", "Guasti e problemi con foto, seguiti passo per passo fino alla soluzione.", 2),
+        ["chat"] = new("Chat", "chat", "La chat comune del palazzo, in tempo reale.", 3),
+        ["bacheca"] = new("Bacheca", "bacheca", "Annunci tra vicini: regalo, cerco, offro, presto.", 3),
+        ["impianti"] = new("Impianti", "griglia", "Ascensore, cancello, garage: lo storico degli interventi di ogni impianto.", 4),
+        ["scansiona"] = new("Scansiona QR", "qr", "Inquadra il QR code su un impianto per aprire subito una segnalazione con il luogo già compilato.", 4),
+    };
+
+    private Sezione S => Sezioni.GetValueOrDefault(Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0].Trim('/'))
+                         ?? Sezioni["avvisi"];
+}

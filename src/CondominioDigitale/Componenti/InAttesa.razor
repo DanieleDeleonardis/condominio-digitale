@@ -4,10 +4,10 @@
 @* Schermata per chi è iscritto ma non ancora approvato (o è stato disattivato). *@
 
 <div class="guscio-pubblico">
-    <header class="facciata-intestazione">
-        <span class="marchio marchio-grande">
+    <header class="intestazione-pubblica">
+        <span class="marchio">
             <Logo Classe="marchio-logo" />
-            <span class="marchio-nome">Condominio <em>Digitale</em></span>
+            <span>Condominio Digitale</span>
         </span>
     </header>
     <main class="contenuto contenuto-pubblico">
@@ -24,14 +24,11 @@
         {
             <section class="scheda attesa">
                 <div class="attesa-icona"><Icona Nome="clessidra" /></div>
-                <p class="occhiello">Iscrizione ricevuta</p>
-                <h1 class="titolo-pagina">Ciao @PrimoNome, sei quasi dentro</h1>
+                <span class="pillola pillola-attesa">In attesa di approvazione</span>
+                <h1 class="titolo-pagina" style="margin-top:.8rem">Ciao @PrimoNome, sei quasi dentro</h1>
                 <p>L'amministratore deve confermare che abiti qui. Appena approva la tua iscrizione potrai entrare.</p>
 
-                <div class="targhetta">
-                    <span class="targhetta-nome">@Sessione.Profilo.Nome</span>
-                    <span class="targhetta-dettagli">@Formato.Piano(Sessione.Profilo.Piano) · Interno @Sessione.Profilo.Interno</span>
-                </div>
+                <Tessera Profilo="Sessione.Profilo" />
 
                 <button class="btn btn-primario" disabled="@Controllo" @onclick="Ricontrolla">
                     @(Controllo ? "Controllo…" : "Sono stato approvato?")

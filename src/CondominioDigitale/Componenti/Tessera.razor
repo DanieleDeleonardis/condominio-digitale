@@ -1,0 +1,24 @@
+@* La "tessera" verde dell'inquilino, ispirata a una carta. *@
+<div class="tessera">
+    <div class="tessera-alto">
+        <span class="tessera-marchio">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+                <path d="M6 19V9l6-4 6 4v10" /><path d="M4 19h16" /><path d="M10 19v-5h4v5" />
+            </svg>
+            Condominio Digitale
+        </span>
+        <span class="tessera-chiave"><Icona Nome="chiave" /></span>
+    </div>
+    <div class="tessera-centro">
+        <div class="tessera-interno">Interno @Profilo.Interno</div>
+        <div class="tessera-piano">@Formato.Piano(Profilo.Piano).ToUpperInvariant()</div>
+    </div>
+    <div class="tessera-basso">
+        <span class="tessera-nome">@Profilo.Nome</span>
+        <span class="tessera-ruolo">@(Profilo.IsAdmin ? "Admin" : "Inquilino")</span>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Profilo Profilo { get; set; } = default!;
+}

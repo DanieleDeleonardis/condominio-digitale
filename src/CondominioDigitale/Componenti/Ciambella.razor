@@ -1,0 +1,44 @@
+@* Grafico ad anello minimal con legenda a barre. *@
+<div class="analisi">
+    <div class="ciambella-box">
+        <svg class="ciambella" viewBox="0 0 120 120" aria-hidden="true">
+            <circle cx="60" cy="60" r="@R" fill="none" stroke="var(--tenue)" stroke-width="14" />
+            @{
+                var offset = 0.0;
+                foreach (var v in Voci.Where(v => v.Valore > 0))
+                {
+                    var lunghezza = Totale == 0 ? 0 : v.Valore / (double)Totale * Circ;
+                    var spazio = Voci.Count(x => x.Valore > 0) > 1 ? 3 : 0;
+                    <circle cx="60" cy="60" r="@R" fill="none" stroke="@v.Colore" stroke-width="14"
+                            stroke-dasharray="@Num(Math.Max(lunghezza - spazio, 0.5)) @Num(Circ)"
+                            stroke-dashoffset="@Num(-offset)" />
+                    offset += lunghezza;
+                }
+            }
+        </svg>
+        <span class="ciambella-totale">@Etichetta</span>
+    </div>
+    <div class="legenda-righe">
+        @foreach (var v in Voci)
+        {
+            var perc = Totale == 0 ? 0 : (int)Math.Round(v.Valore * 100.0 / Totale);
+            <div class="legenda-riga">
+                <span class="legenda-nome"><i class="legenda-punto" style="background:@v.Colore"></i>@v.Nome · @v.Valore</span>
+                <span class="legenda-barra"><i style="width:@perc%;background:@v.Colore"></i></span>
+                <span class="legenda-perc">@perc%</span>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    public sealed record Voce(string Nome, int Valore, string Colore);
+
+    [Parameter, EditorRequired] public IReadOnlyList<Voce> Voci { get; set; } = [];
+    [Parameter] public string Etichetta { get; set; } = "";
+
+    private const double R = 50;
+    private static readonly double Circ = 2 * Math.PI * R;
+    private int Totale => Voci.Sum(v => v.Valore);
+    private static string Num(double d) => d.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+}

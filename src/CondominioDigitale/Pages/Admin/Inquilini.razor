@@ -6,81 +6,75 @@
 <PageTitle>Inquilini · Condominio Digitale</PageTitle>
 
 <SoloAdmin>
-    <section class="benvenuto">
-        <a class="link-indietro" href="admin"><Icona Nome="indietro" /> Pannello</a>
-        <h1 class="titolo-pagina">Inquilini</h1>
-        @if (Utenti is not null)
-        {
-            <p class="sottotitolo">@Utenti.Count(u => u.Stato == StatoUtente.Attivo) attivi in @Appartamenti appartamenti</p>
-        }
-    </section>
+    <a class="link-indietro" href="admin"><Icona Nome="indietro" /> Inquilini</a>
 
     @if (Utenti is null)
     {
-        <Caricamento Testo="Suono ai citofoni…" />
+        <Caricamento Testo="Carico gli inquilini…" />
     }
     else
     {
-        @* ---- La facciata: ogni finestra è un interno ---- *@
-        <figure class="facciata" aria-label="Facciata del palazzo">
-            <div class="facciata-tetto"></div>
-            @foreach (var piano in Piani)
+        <div class="segmenti" role="tablist">
+            @foreach (var (etichetta, valore) in Filtri)
             {
-                <div class="facciata-piano">
-                    <span class="facciata-numero">@Formato.PianoBreve(piano.Numero)</span>
-                    <div class="facciata-finestre">
-                        @foreach (var interno in piano.Interni)
-                        {
-                            var stato = StatoInterno(interno.Persone);
-                            var scelto = FiltroInterno == (piano.Numero, interno.Numero);
-                            <button class="finestra finestra-@stato @(scelto ? "finestra-scelta" : "")"
-                                    @onclick="() => ScegliInterno(piano.Numero, interno.Numero)"
-                                    title="Interno @interno.Numero: @string.Join(", ", interno.Persone.Select(u => u.Nome))">
-                                <span class="finestra-vetro"></span>
-                                <span class="finestra-numero">@interno.Numero</span>
-                            </button>
-                        }
-                    </div>
-                </div>
+                <button class="segmento @(FiltroStato == valore && FiltroInterno is null ? "segmento-attivo" : "")" role="tab"
+                        @onclick="() => { FiltroStato = valore; FiltroInterno = null; }">@etichetta</button>
             }
-            <div class="facciata-base"></div>
-            <figcaption class="legenda">
+        </div>
+
+        @* ---- Il palazzo: ogni casella è un interno ---- *@
+        <section class="scheda">
+            <div class="scheda-testata">
+                <h2 class="titolo-sezione">Il palazzo</h2>
+                <span class="occhiello">@Utenti.Count(u => u.Stato == StatoUtente.Attivo) attivi · @Appartamenti appartamenti</span>
+            </div>
+            <div class="palazzo">
+                @foreach (var piano in Piani)
+                {
+                    <div class="palazzo-piano">
+                        <span class="palazzo-numero">@Formato.PianoBreve(piano.Numero)</span>
+                        <div class="palazzo-interni">
+                            @foreach (var interno in piano.Interni)
+                            {
+                                var scelto = FiltroInterno == (piano.Numero, interno.Numero);
+                                <button class="interno interno-@StatoInterno(interno.Persone) @(scelto ? "interno-scelto" : "")"
+                                        @onclick="() => ScegliInterno(piano.Numero, interno.Numero)"
+                                        title="@string.Join(", ", interno.Persone.Select(u => u.Nome))">@interno.Numero</button>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+            <div class="legenda" style="margin-top:1rem">
                 <span><i class="punto punto-attivo"></i>abitato</span>
                 <span><i class="punto punto-attesa"></i>in attesa</span>
                 <span><i class="punto punto-spento"></i>disattivato</span>
-            </figcaption>
-        </figure>
+            </div>
+        </section>
 
-        @* ---- Filtri ---- *@
-        <div class="filtri" role="tablist">
-            @foreach (var (etichetta, valore) in Filtri)
-            {
-                var n = valore is null ? Utenti.Count : Utenti.Count(u => u.Stato == valore);
-                <button class="filtro @(FiltroStato == valore && FiltroInterno is null ? "filtro-attivo" : "")"
-                        @onclick="() => { FiltroStato = valore; FiltroInterno = null; }">
-                    @etichetta <span class="filtro-n">@n</span>
-                </button>
-            }
-        </div>
-
-        @if (FiltroInterno is { } fi)
-        {
-            <p class="nota">Interno @fi.Interno, @Formato.Piano(fi.Piano).
-                <button class="btn-link" @onclick="() => FiltroInterno = null">Mostra tutti</button></p>
-        }
-
-        <div class="lista">
-            @foreach (var u in Visibili)
-            {
-                <SchedaUtente Utente="u" @key="u.Id" AlTocco="() => Apri(u)" Classe="persona-toccabile">
-                    <Azioni><Icona Nome="freccia" Classe="persona-freccia" /></Azioni>
-                </SchedaUtente>
-            }
-            @if (!Visibili.Any())
-            {
-                <p class="nota">Nessuno qui.</p>
-            }
-        </div>
+        <section class="scheda">
+            <div class="scheda-testata">
+                <h2 class="titolo-sezione">Elenco</h2>
+                @if (FiltroInterno is { } fi)
+                {
+                    <button class="btn-link" style="font-size:.78rem" @onclick="() => FiltroInterno = null">Interno @fi.Interno · mostra tutti</button>
+                }
+            </div>
+            <div class="lista">
+                @foreach (var gruppo in Visibili.GroupBy(u => (int)u.Piano).OrderByDescending(g => g.Key))
+                {
+                    <p class="etichetta-gruppo">@Formato.Piano(gruppo.Key)</p>
+                    @foreach (var u in gruppo.OrderBy(u => u.Interno).ThenBy(u => u.Nome))
+                    {
+                        <SchedaUtente Utente="u" @key="u.Id" AlTocco="() => Apri(u)" />
+                    }
+                }
+                @if (!Visibili.Any())
+                {
+                    <p class="nota">Nessuno qui.</p>
+                }
+            </div>
+        </section>
     }
 
     @* ---- Foglio azioni sull'inquilino scelto ---- *@
@@ -137,29 +131,29 @@
                     @if (s.Stato == StatoUtente.InAttesa)
                     {
                         <button class="voce voce-evidenza" disabled="@InCorso" @onclick="() => ImpostaStato(StatoUtente.Attivo)">
-                            <Icona Nome="spunta" /> Approva iscrizione
+                            <span class="voce-icona"><Icona Nome="spunta" /></span> Approva iscrizione
                         </button>
                     }
-                    <button class="voce" @onclick="ApriModifica"><Icona Nome="matita" /> Modifica nome, piano, interno</button>
+                    <button class="voce" @onclick="ApriModifica"><span class="voce-icona"><Icona Nome="matita" /></span> Modifica nome, piano, interno</button>
                     @if (!sonoIo)
                     {
                         @if (s.Stato == StatoUtente.Attivo)
                         {
                             <button class="voce" disabled="@InCorso" @onclick="() => ImpostaStato(StatoUtente.Disattivato)">
-                                <Icona Nome="chiave" /> Disattiva (trasloco)
+                                <span class="voce-icona"><Icona Nome="chiave" /></span> Disattiva (trasloco)
                             </button>
                             <button class="voce" disabled="@InCorso" @onclick="CambiaRuolo">
-                                <Icona Nome="scudo" /> @(s.Ruolo == RuoloUtente.Admin ? "Togli ruolo admin" : "Nomina amministratore")
+                                <span class="voce-icona"><Icona Nome="scudo" /></span> @(s.Ruolo == RuoloUtente.Admin ? "Togli ruolo admin" : "Nomina amministratore")
                             </button>
                         }
                         else if (s.Stato == StatoUtente.Disattivato)
                         {
                             <button class="voce" disabled="@InCorso" @onclick="() => ImpostaStato(StatoUtente.Attivo)">
-                                <Icona Nome="spunta" /> Riattiva
+                                <span class="voce-icona"><Icona Nome="spunta" /></span> Riattiva
                             </button>
                         }
                         <button class="voce voce-pericolo" @onclick="() => DaEliminare = true">
-                            <Icona Nome="cestino" /> Elimina account e dati
+                            <span class="voce-icona"><Icona Nome="cestino" /></span> Elimina account e dati
                         </button>
                     }
                     else
@@ -167,7 +161,7 @@
                         <p class="nota">Questo sei tu. Per il tuo account usa la pagina Profilo.</p>
                     }
                 </div>
-                <button class="btn btn-testo btn-largo" @onclick="Chiudi">Chiudi</button>
+                <button class="btn btn-bordo btn-largo" @onclick="Chiudi">Chiudi</button>
             }
         </div>
     }

@@ -5,33 +5,41 @@
 <PageTitle>Pannello admin · Condominio Digitale</PageTitle>
 
 <SoloAdmin>
-    <section class="benvenuto">
-        <p class="occhiello">Amministrazione</p>
-        <h1 class="titolo-pagina">Pannello</h1>
+    <a class="link-indietro" href=""><Icona Nome="indietro" /> Amministrazione</a>
+
+    <section class="scheda">
+        <div class="scheda-testata">
+            <h2 class="titolo-sezione">Inquilini</h2>
+            <a class="scheda-link" href="admin/inquilini">Gestisci <Icona Nome="freccia" /></a>
+        </div>
+        @if (Utenti is null)
+        {
+            <p class="nota">Caricamento…</p>
+        }
+        else
+        {
+            <Ciambella Voci="Voci" Etichetta="@($"{Utenti.Count} iscritti")" />
+        }
     </section>
 
-    <div class="contatori">
-        <a class="contatore @(R?.IscrizioniInAttesa > 0 ? "contatore-acceso" : "")" href="admin#attesa">
-            <span class="contatore-numero">@(R?.IscrizioniInAttesa.ToString() ?? "–")</span>
-            <span class="contatore-etichetta">iscrizioni in attesa</span>
-        </a>
-        <a class="contatore" href="admin/inquilini">
-            <span class="contatore-numero">@(R?.InquiliniAttivi.ToString() ?? "–")</span>
-            <span class="contatore-etichetta">inquilini attivi</span>
-        </a>
-        <div class="contatore">
-            <span class="contatore-numero">@(R?.SegnalazioniAperte.ToString() ?? "–")</span>
-            <span class="contatore-etichetta">segnalazioni aperte</span>
+    <div class="numeri">
+        <div class="numero">
+            <span class="numero-valore">@(R?.SegnalazioniAperte.ToString() ?? "–")</span>
+            <span class="numero-etichetta">segnalazioni aperte</span>
         </div>
-        <div class="contatore">
-            <span class="contatore-numero">@(R?.AvvisiNonLetti.ToString() ?? "–")</span>
-            <span class="contatore-etichetta">avvisi non letti da tutti</span>
+        <div class="numero">
+            <span class="numero-valore">@(R?.AvvisiNonLetti.ToString() ?? "–")</span>
+            <span class="numero-etichetta">avvisi non letti da tutti</span>
         </div>
     </div>
 
     <section class="scheda" id="attesa">
         <div class="scheda-testata">
             <h2 class="titolo-sezione">Iscrizioni in attesa</h2>
+            @if (InAttesa is { Count: > 0 })
+            {
+                <span class="pillola pillola-attesa">@InAttesa.Count</span>
+            }
         </div>
 
         @if (InAttesa is null)
@@ -40,23 +48,23 @@
         }
         else if (InAttesa.Count == 0)
         {
-            <p class="nota">Nessuna richiesta da approvare. Tutto tranquillo.</p>
+            <p class="nota">Nessuna richiesta da approvare.</p>
         }
         else
         {
-            <p class="nota">Verifica che la persona abiti davvero all'interno indicato prima di approvare.</p>
+            <p class="nota">Prima di approvare, verifica che la persona abiti davvero all'interno indicato.</p>
             <div class="lista">
                 @foreach (var u in InAttesa)
                 {
-                    <div class="richiesta" @key="u.Id">
+                    <div @key="u.Id">
+                        <p class="etichetta-gruppo">@Formato.Quando(u.CreatoIl)</p>
                         <SchedaUtente Utente="u" />
-                        <p class="richiesta-quando">Richiesta @Formato.Quando(u.CreatoIl)</p>
                         <div class="riga-azioni">
                             <button class="btn btn-primario btn-piccolo" disabled="@(Occupato == u.Id)" @onclick="() => Approva(u)">
                                 <Icona Nome="spunta" /> Approva
                             </button>
                             <button class="btn btn-testo btn-piccolo" disabled="@(Occupato == u.Id)" @onclick="() => DaRifiutare = u">
-                                <Icona Nome="x" /> Rifiuta
+                                Rifiuta
                             </button>
                         </div>
                     </div>
@@ -64,12 +72,6 @@
             </div>
         }
     </section>
-
-    <a class="striscia-admin" href="admin/inquilini">
-        <Icona Nome="persona" />
-        <span>Gestisci inquilini</span>
-        <Icona Nome="freccia" Classe="spingi-destra" />
-    </a>
 
     <Conferma Aperto="DaRifiutare is not null" ApertoChanged="v => { if (!v) DaRifiutare = null; }"
               Titolo="Rifiutare l'iscrizione?" TestoConferma="Rifiuta ed elimina" Pericolosa="true" AllaConferma="Rifiuta">
@@ -79,9 +81,17 @@
 
 @code {
     private Riepilogo? R;
+    private List<UtenteAdmin>? Utenti;
     private List<UtenteAdmin>? InAttesa;
     private UtenteAdmin? DaRifiutare;
     private Guid? Occupato;
+
+    private IReadOnlyList<Ciambella.Voce> Voci =>
+    [
+        new("Attivi", Utenti!.Count(u => u.Stato == StatoUtente.Attivo), "var(--verde)"),
+        new("In attesa", Utenti!.Count(u => u.Stato == StatoUtente.InAttesa), "var(--verde-medio)"),
+        new("Disattivati", Utenti!.Count(u => u.Stato == StatoUtente.Disattivato), "#c9d3d0"),
+    ];
 
     protected override Task OnInitializedAsync() => Carica();
 
@@ -92,9 +102,10 @@
             var riepilogo = Supabase.RpcAsync<Riepilogo>("admin_riepilogo");
             var utenti = Supabase.RpcAsync<List<UtenteAdmin>>("admin_elenco_utenti");
             R = await riepilogo;
-            InAttesa = (await utenti ?? []).Where(u => u.Stato == StatoUtente.InAttesa).OrderBy(u => u.CreatoIl).ToList();
+            Utenti = await utenti ?? [];
+            InAttesa = Utenti.Where(u => u.Stato == StatoUtente.InAttesa).OrderBy(u => u.CreatoIl).ToList();
         }
-        catch (ErroreSupabase e) { Toast.Errore(e.Message); InAttesa ??= []; }
+        catch (ErroreSupabase e) { Toast.Errore(e.Message); Utenti ??= []; InAttesa ??= []; }
     }
 
     private async Task Approva(UtenteAdmin u)

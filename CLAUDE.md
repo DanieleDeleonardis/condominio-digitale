@@ -8,8 +8,12 @@ Analisi completa: https://claude.ai/artifact/L6gUHP8dfrrEAYcFz7qQNv
 
 - **Stack:** Blazor WebAssembly su .NET 10 (C#) + Supabase (auth, Postgres, realtime per la chat, storage foto).
 - **Pubblicazione:** GitHub Actions (`.github/workflows/pubblica.yml`) compila e pubblica su GitHub Pages a ogni push su `main`.
-- **Grafica:** mobile-first, stile "Intonaco e cotto" (vedi `wwwroot/css/app.css`): Fraunces per i titoli, Figtree per il testo,
-  font ospitati in `wwwroot/fonts`. Icone SVG disegnate in `Componenti/Icona.razor`. Nessuna libreria UI esterna.
+- **Grafica:** minimal, mobile-first, ispirata a un'app bancaria pulita (vedi `wwwroot/css/app.css`): sfondo grigio chiarissimo,
+  schede bianche senza ombre, un solo verde petrolio (`--verde`) con accento menta (`--menta`), un solo font
+  (Plus Jakarta Sans, ospitato in `wwwroot/fonts`). Elementi tipici: "tessera" verde dell'inquilino (`Componenti/Tessera.razor`),
+  azioni con icone in cerchi, elenchi a righe con avatar tondi, pillole menta, segmenti per i filtri, grafico ad anello
+  (`Componenti/Ciambella.razor`), barra in basso con il pulsante QR al centro. Icone SVG in `Componenti/Icona.razor`.
+  Nessuna libreria UI esterna.
 - **Ruoli:** `inquilino` e `admin`. Chi si iscrive (nome, email, piano, interno) resta `in_attesa` finché l'admin non approva.
   Stati: `in_attesa`, `attivo`, `disattivato` (trasloco).
 - **Sicurezza:** i permessi sono applicati con **Row Level Security** in Supabase, non solo nascondendo pulsanti.

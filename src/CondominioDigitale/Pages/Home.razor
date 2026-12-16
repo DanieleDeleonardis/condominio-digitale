@@ -4,11 +4,8 @@
 <PageTitle>Condominio Digitale</PageTitle>
 
 <section class="benvenuto">
-    <p class="occhiello">@Formato.Saluto()</p>
-    <h1 class="titolo-pagina">@PrimoNome</h1>
-    <div class="targhetta targhetta-piccola">
-        <span class="targhetta-dettagli">@Formato.Piano(Sessione.Profilo!.Piano) · Interno @Sessione.Profilo.Interno</span>
-    </div>
+    <h1 class="titolo-pagina">@Formato.Saluto(), @PrimoNome</h1>
+    <p class="occhiello">@Formato.Piano(Sessione.Profilo!.Piano) · Interno @Sessione.Profilo.Interno</p>
 </section>
 
 @if (Sessione.Avviso is { } avviso)
@@ -16,39 +13,50 @@
     <p class="nota nota-info" @onclick="() => Sessione.Avviso = null">@avviso</p>
 }
 
-@if (Sessione.Admin)
-{
-    <a class="striscia-admin" href="admin">
-        <Icona Nome="chiave" />
-        <span>Pannello amministratore</span>
-        <Icona Nome="freccia" Classe="spingi-destra" />
-    </a>
-}
+<section class="scheda">
+    <Tessera Profilo="Sessione.Profilo" />
 
-<h2 class="titolo-sezione">Il palazzo</h2>
-<div class="griglia-sezioni">
-    @foreach (var s in Sezioni)
-    {
-        <div class="tessera tessera-presto">
-            <Icona Nome="@s.Icona" Classe="tessera-icona" />
-            <span class="tessera-titolo">@s.Titolo</span>
-            <span class="tessera-testo">@s.Testo</span>
-            <span class="timbro">In arrivo</span>
-        </div>
-    }
-</div>
+    <nav class="azioni" aria-label="Sezioni">
+        @foreach (var a in Azioni)
+        {
+            <a class="azione @(a.Pronta ? "" : "azione-presto")" href="@a.Link">
+                <span class="azione-cerchio"><Icona Nome="@a.Icona" /></span>
+                <span>@a.Titolo</span>
+            </a>
+        }
+        @if (Sessione.Admin)
+        {
+            <a class="azione" href="admin">
+                <span class="azione-cerchio"><Icona Nome="chiave" /></span>
+                <span>Admin</span>
+            </a>
+        }
+        <a class="azione" href="profilo">
+            <span class="azione-cerchio"><Icona Nome="persona" /></span>
+            <span>Profilo</span>
+        </a>
+    </nav>
+</section>
+
+<section class="scheda">
+    <div class="scheda-testata">
+        <h2 class="titolo-sezione">Ultime novità</h2>
+    </div>
+    <p class="nota">Qui troverai gli ultimi avvisi e lo stato delle segnalazioni del palazzo. Arrivano con la prossima fase.</p>
+</section>
 
 @code {
     private string PrimoNome => Sessione.Profilo!.Nome.Split(' ')[0];
 
-    private sealed record Sezione(string Titolo, string Testo, string Icona);
+    private sealed record Azione(string Titolo, string Icona, string Link, bool Pronta);
 
-    private static readonly Sezione[] Sezioni =
+    private static readonly Azione[] Azioni =
     [
-        new("Avvisi", "Comunicazioni dall'amministratore", "campana"),
-        new("Segnalazioni", "Guasti con foto e stato", "attrezzi"),
-        new("Chat", "La chiacchierata del palazzo", "chat"),
-        new("Bacheca", "Annunci tra vicini", "bacheca"),
-        new("Impianti", "QR code e storico interventi", "qr"),
+        new("Avvisi", "megafono", "avvisi", false),
+        new("Guasti", "attrezzi", "segnalazioni", false),
+        new("Chat", "chat", "chat", false),
+        new("Bacheca", "bacheca", "bacheca", false),
+        new("Impianti", "griglia", "impianti", false),
+        new("Scansiona", "qr", "scansiona", false),
     ];
 }

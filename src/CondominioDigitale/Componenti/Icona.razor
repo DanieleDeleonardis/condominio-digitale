@@ -1,6 +1,6 @@
 @* Icone a linea, disegnate a mano: nessuna libreria esterna. *@
 <svg class="icona @Classe" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor"
-     stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+     stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
     @switch (Nome)
     {
         case "casa":
@@ -30,6 +30,9 @@
         case "spunta":
             <path d="m5 12.5 4.5 4.5L19 7.5" />
             break;
+        case "griglia":
+            <rect x="4" y="4" width="6.5" height="6.5" rx="1.5" /><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5" /><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5" /><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5" />
+            break;
         case "x":
             <path d="M6 6l12 12M18 6 6 18" />
             break;
@@ -53,6 +56,9 @@
             break;
         case "esci":
             <path d="M15 4h4v16h-4" /><path d="M10 8l-4 4 4 4" /><path d="M6 12h11" />
+            break;
+        case "megafono":
+            <path d="M4 10v4h3l7 4V6L7 10z" /><path d="M17.5 9a4 4 0 0 1 0 6" /><path d="M7 14l1.2 5H11l-1-4.2" />
             break;
         case "scudo":
             <path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z" />

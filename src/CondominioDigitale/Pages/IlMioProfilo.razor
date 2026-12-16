@@ -6,18 +6,28 @@
 
 <PageTitle>Profilo · Condominio Digitale</PageTitle>
 
-<section class="benvenuto">
-    <p class="occhiello">Il tuo profilo</p>
+<section class="scheda profilo-testa">
+    <span class="avatar avatar-grande">@Formato.Iniziali(P.Nome)</span>
     <h1 class="titolo-pagina">@P.Nome</h1>
-    <p class="sottotitolo">@Sessione.Utente?.Email @(P.IsAdmin ? " · amministratore" : "")</p>
+    <p class="sottotitolo">@Sessione.Utente?.Email</p>
+    <span class="pillola @(P.IsAdmin ? "pillola-admin" : "")">@(P.IsAdmin ? "Amministratore" : "Inquilino")</span>
 </section>
+
+@if (P.IsAdmin)
+{
+    <a class="striscia" href="admin">
+        <span class="striscia-icona"><Icona Nome="chiave" /></span>
+        <span>Pannello amministratore</span>
+        <Icona Nome="freccia" Classe="spingi-destra" />
+    </a>
+}
 
 <section class="scheda">
     <div class="scheda-testata">
         <h2 class="titolo-sezione">I tuoi dati</h2>
         @if (!Modifica)
         {
-            <button class="btn btn-piccolo btn-testo" @onclick="ApriModifica"><Icona Nome="matita" /> Modifica</button>
+            <button class="btn-link" @onclick="ApriModifica">Modifica</button>
         }
     </div>
 
@@ -52,9 +62,9 @@
     else
     {
         <dl class="dati">
-            <dt>Piano</dt><dd>@Formato.Piano(P.Piano)</dd>
-            <dt>Interno</dt><dd>@P.Interno</dd>
-            <dt>Iscritto dal</dt><dd>@Formato.Data(P.CreatoIl)</dd>
+            <div><dt>Piano</dt><dd>@Formato.Piano(P.Piano)</dd></div>
+            <div><dt>Interno</dt><dd>@P.Interno</dd></div>
+            <div><dt>Iscritto dal</dt><dd>@Formato.Data(P.CreatoIl)</dd></div>
         </dl>
     }
 </section>
@@ -66,17 +76,14 @@
             <span>Nuova password <small>(almeno 8 caratteri)</small></span>
             <input type="password" @bind="NuovaPassword" autocomplete="new-password" minlength="8" />
         </label>
-        <button type="submit" class="btn btn-secondario" disabled="@(InCorso || NuovaPassword.Length < 8)">Cambia password</button>
+        <button type="submit" class="btn btn-secondario btn-largo" disabled="@(InCorso || NuovaPassword.Length < 8)">Cambia password</button>
     </form>
 </section>
 
-<section class="scheda">
-    <button class="btn btn-secondario btn-largo" @onclick="Sessione.EsciAsync"><Icona Nome="esci" /> Esci</button>
-</section>
+<button class="btn btn-bordo btn-largo" @onclick="Sessione.EsciAsync"><Icona Nome="esci" /> Esci</button>
 
 <section class="zona-pericolo">
-    <h2 class="titolo-sezione">Cancella il tuo account</h2>
-    <p>Elimina definitivamente il tuo account e i dati collegati. Non si può annullare.</p>
+    <p>Puoi eliminare definitivamente il tuo account e i dati collegati.</p>
     <button class="btn btn-pericolo-testo" @onclick="() => ChiediElimina = true"><Icona Nome="cestino" /> Elimina il mio account</button>
     <p class="nota"><a href="privacy">Informativa privacy</a></p>
 </section>
