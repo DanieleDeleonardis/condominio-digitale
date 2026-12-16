@@ -1,0 +1,76 @@
+@page "/segnalazioni"
+@inject SupabaseClient Supabase
+@inject Sessione Sessione
+@inject Toast Toast
+
+<PageTitle>Segnalazioni · Condominio Digitale</PageTitle>
+
+<div class="testata-pagina">
+    <h1 class="titolo-pagina">Segnalazioni</h1>
+    <a class="btn btn-primario btn-piccolo" href="segnalazioni/nuova">+ Segnala</a>
+</div>
+
+<div class="segmenti" role="tablist">
+    @foreach (var (etichetta, valore) in Schede)
+    {
+        <button class="segmento @(Scheda == valore ? "segmento-attivo" : "")" role="tab" @onclick="() => Cambia(valore)">@etichetta</button>
+    }
+</div>
+
+@if (Elenco is null)
+{
+    <Caricamento Testo="Carico le segnalazioni…" />
+}
+else if (Elenco.Count == 0)
+{
+    <section class="scheda vuoto">
+        <div class="attesa-icona"><Icona Nome="attrezzi" /></div>
+        <h2 class="titolo-sezione">@(Scheda == "aperte" ? "Nessun guasto aperto" : "Niente da mostrare")</h2>
+        <p>@(Scheda == "aperte" ? "Tutto funziona. Se qualcosa si rompe, segnalalo qui." : "Non ci sono segnalazioni in questo elenco.")</p>
+    </section>
+}
+else
+{
+    <section class="scheda">
+        <div class="lista">
+            @foreach (var gruppo in Elenco.GroupBy(s => Formato.Gruppo(s.CreatoIl)))
+            {
+                <p class="etichetta-gruppo">@gruppo.Key</p>
+                @foreach (var s in gruppo)
+                {
+                    <RigaSegnalazione S="s" />
+                }
+            }
+        </div>
+    </section>
+}
+
+@code {
+    private static readonly (string, string)[] Schede = [("Aperte", "aperte"), ("Risolte", "risolte"), ("Le mie", "mie")];
+    private string Scheda = "aperte";
+    private List<Segnalazione>? Elenco;
+
+    protected override Task OnInitializedAsync() => Carica();
+
+    private Task Cambia(string scheda)
+    {
+        Scheda = scheda;
+        Elenco = null;
+        return Carica();
+    }
+
+    private async Task Carica()
+    {
+        var filtro = Scheda switch
+        {
+            "aperte" => "stato=neq.risolta&order=creato_il.desc",
+            "risolte" => "stato=eq.risolta&order=risolta_il.desc&limit=50",
+            _ => $"autore_id=eq.{Sessione.Utente!.Id}&order=creato_il.desc",
+        };
+        try
+        {
+            Elenco = await Supabase.SelezionaAsync<Segnalazione>($"segnalazioni?select={Segnalazione.Colonne}&{filtro}");
+        }
+        catch (ErroreSupabase e) { Toast.Errore(e.Message); Elenco = []; }
+    }
+}

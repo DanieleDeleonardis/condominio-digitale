@@ -1,0 +1,90 @@
+@page "/avvisi/nuovo"
+@page "/avvisi/{Id:long}/modifica"
+@inject SupabaseClient Supabase
+@inject Toast Toast
+@inject NavigationManager Nav
+
+<PageTitle>@(Id is null ? "Nuovo avviso" : "Modifica avviso") · Condominio Digitale</PageTitle>
+
+<SoloAdmin>
+    <a class="link-indietro" href="@(Id is null ? "avvisi" : $"avvisi/{Id}")"><Icona Nome="indietro" /> @(Id is null ? "Nuovo avviso" : "Modifica avviso")</a>
+
+    @if (Pronto)
+    {
+        <section class="scheda">
+            <form class="modulo" @onsubmit="Salva">
+                <label class="campo">
+                    <span>Titolo</span>
+                    <input @bind="Titolo" maxlength="120" placeholder="es. Pulizia straordinaria delle scale" required />
+                </label>
+                <label class="campo">
+                    <span>Testo</span>
+                    <textarea @bind="Testo" maxlength="5000" rows="8" placeholder="Scrivi qui la comunicazione per i condomini…" required></textarea>
+                </label>
+                <label class="interruttore">
+                    <span>In evidenza<small>Resta in cima all'elenco degli avvisi</small></span>
+                    <input type="checkbox" @bind="InEvidenza" />
+                </label>
+                @if (Errore is not null)
+                {
+                    <p class="nota nota-errore" role="alert">@Errore</p>
+                }
+                <button type="submit" class="btn btn-primario btn-largo" disabled="@InCorso">
+                    @(InCorso ? "Salvataggio…" : Id is null ? "Pubblica avviso" : "Salva modifiche")
+                </button>
+            </form>
+        </section>
+    }
+    else
+    {
+        <Caricamento />
+    }
+</SoloAdmin>
+
+@code {
+    [Parameter] public long? Id { get; set; }
+
+    private string Titolo = "", Testo = "";
+    private bool InEvidenza, InCorso, Pronto;
+    private string? Errore;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Id is null) { Pronto = true; return; }
+        try
+        {
+            var a = await Supabase.SelezionaUnoAsync<Avviso>($"avvisi?select={Avviso.Colonne}&id=eq.{Id}");
+            if (a is null) { Nav.NavigateTo("avvisi"); return; }
+            Titolo = a.Titolo; Testo = a.Testo; InEvidenza = a.InEvidenza;
+            Pronto = true;
+        }
+        catch (ErroreSupabase e) { Toast.Errore(e.Message); }
+    }
+
+    private async Task Salva()
+    {
+        Errore = Titolo.Trim().Length < 3 ? "Il titolo deve avere almeno 3 caratteri."
+               : string.IsNullOrWhiteSpace(Testo) ? "Scrivi il testo dell'avviso." : null;
+        if (Errore is not null) return;
+
+        InCorso = true;
+        try
+        {
+            var dati = new { titolo = Titolo.Trim(), testo = Testo.Trim(), in_evidenza = InEvidenza };
+            if (Id is null)
+            {
+                var nuovo = (await Supabase.InserisciAsync<Avviso>("avvisi", dati)).First();
+                Toast.Ok("Avviso pubblicato.");
+                Nav.NavigateTo($"avvisi/{nuovo.Id}", replace: true);
+            }
+            else
+            {
+                await Supabase.AggiornaAsync($"avvisi?id=eq.{Id}", dati);
+                Toast.Ok("Avviso aggiornato.");
+                Nav.NavigateTo($"avvisi/{Id}", replace: true);
+            }
+        }
+        catch (ErroreSupabase e) { Errore = e.Message; }
+        finally { InCorso = false; }
+    }
+}

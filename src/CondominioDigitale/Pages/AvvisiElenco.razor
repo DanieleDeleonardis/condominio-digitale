@@ -1,0 +1,118 @@
+@page "/avvisi"
+@inject SupabaseClient Supabase
+@inject Sessione Sessione
+@inject Toast Toast
+
+<PageTitle>Avvisi · Condominio Digitale</PageTitle>
+
+<div class="testata-pagina">
+    <h1 class="titolo-pagina">Avvisi</h1>
+    @if (Sessione.Admin)
+    {
+        <a class="btn btn-primario btn-piccolo" href="avvisi/nuovo">+ Nuovo avviso</a>
+    }
+</div>
+
+@if (Elenco is null)
+{
+    <Caricamento Testo="Carico gli avvisi…" />
+}
+else if (Elenco.Count == 0)
+{
+    <section class="scheda vuoto">
+        <div class="attesa-icona"><Icona Nome="megafono" /></div>
+        <h2 class="titolo-sezione">Nessun avviso</h2>
+        <p>Quando l'amministratore pubblicherà una comunicazione la troverai qui.</p>
+    </section>
+}
+else
+{
+    @if (Elenco.Any(a => a.InEvidenza))
+    {
+        <section class="scheda">
+            <div class="scheda-testata">
+                <h2 class="titolo-sezione">In evidenza</h2>
+            </div>
+            <div class="lista">
+                @foreach (var a in Elenco.Where(a => a.InEvidenza))
+                {
+                    @Riga(a)
+                }
+            </div>
+        </section>
+    }
+
+    <section class="scheda">
+        <div class="scheda-testata">
+            <h2 class="titolo-sezione">Tutti gli avvisi</h2>
+            @if (NonLetti > 0)
+            {
+                <span class="pillola pillola-nuovo">@NonLetti da leggere</span>
+            }
+        </div>
+        <div class="lista">
+            @foreach (var gruppo in Elenco.Where(a => !a.InEvidenza).GroupBy(a => Formato.Gruppo(a.CreatoIl)))
+            {
+                <p class="etichetta-gruppo">@gruppo.Key</p>
+                @foreach (var a in gruppo)
+                {
+                    @Riga(a)
+                }
+            }
+            @if (!Elenco.Any(a => !a.InEvidenza))
+            {
+                <p class="nota">Nessun altro avviso.</p>
+            }
+        </div>
+    </section>
+}
+
+@code {
+    private List<Avviso>? Elenco;
+    private HashSet<long> Letti = [];
+    private int Attivi;
+
+    private int NonLetti => Elenco?.Count(a => !Letti.Contains(a.Id)) ?? 0;
+
+    private RenderFragment Riga(Avviso a) => @<a class="riga riga-toccabile" href="avvisi/@a.Id">
+        <span class="avatar avatar-icona">
+            <Icona Nome="megafono" />
+            @if (!Letti.Contains(a.Id))
+            {
+                <i class="puntino-nuovo"></i>
+            }
+        </span>
+        <span class="riga-corpo">
+            <span class="riga-titolo @(Letti.Contains(a.Id) ? "" : "riga-titolo-forte")">@a.Titolo</span>
+            <span class="riga-sotto">@Anteprima(a.Testo)</span>
+        </span>
+        <span class="riga-destra">
+            <span class="riga-nota">@Formato.Quando(a.CreatoIl)</span>
+            @if (Sessione.Admin)
+            {
+                <span class="riga-nota">letto @a.NumeroLetture/@Attivi</span>
+            }
+        </span>
+    </a>;
+
+    private static string Anteprima(string testo)
+    {
+        var riga = testo.Split('\n', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
+        return riga.Length > 80 ? riga[..80] + "…" : riga;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var colonne = Avviso.Colonne + (Sessione.Admin ? ",letture:avvisi_letture(count)" : "");
+            var avvisi = Supabase.SelezionaAsync<Avviso>($"avvisi?select={colonne}&order=creato_il.desc&limit=100");
+            var letture = Supabase.SelezionaAsync<Lettura>($"avvisi_letture?select=avviso_id,utente_id,letto_il&utente_id=eq.{Sessione.Utente!.Id}");
+            if (Sessione.Admin)
+                Attivi = (await Supabase.RpcAsync<Riepilogo>("admin_riepilogo"))?.InquiliniAttivi ?? 0;
+            Letti = (await letture).Select(l => l.AvvisoId).ToHashSet();
+            Elenco = await avvisi;
+        }
+        catch (ErroreSupabase e) { Toast.Errore(e.Message); Elenco = []; }
+    }
+}

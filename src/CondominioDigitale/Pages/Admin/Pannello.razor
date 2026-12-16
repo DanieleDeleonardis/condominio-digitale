@@ -23,14 +23,18 @@
     </section>
 
     <div class="numeri">
-        <div class="numero">
+        <a class="numero" href="segnalazioni">
             <span class="numero-valore">@(R?.SegnalazioniAperte.ToString() ?? "–")</span>
             <span class="numero-etichetta">segnalazioni aperte</span>
-        </div>
-        <div class="numero">
+        </a>
+        <a class="numero" href="avvisi">
             <span class="numero-valore">@(R?.AvvisiNonLetti.ToString() ?? "–")</span>
             <span class="numero-etichetta">avvisi non letti da tutti</span>
-        </div>
+        </a>
+    </div>
+
+    <div class="riga-azioni" style="margin-bottom:.9rem">
+        <a class="btn btn-secondario" href="avvisi/nuovo">+ Nuovo avviso</a>
     </div>
 
     <section class="scheda" id="attesa">

@@ -265,7 +265,8 @@
 
     private Task Elimina() => Esegui(async u =>
     {
-        // TODO fase 2: prima cancellare le sue foto dal bucket "foto" tramite l'API Storage.
+        // Le foto nello storage non si cancellano via SQL: le toglie prima l'app.
+        await Supabase.EliminaFotoUtenteAsync(u.Id);
         await Supabase.RpcAsync("admin_elimina_utente", new { p_utente = u.Id });
         Scelto = null;
         return "Account eliminato.";

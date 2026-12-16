@@ -1,0 +1,239 @@
+@page "/segnalazioni/{Id:long}"
+@inject SupabaseClient Supabase
+@inject Sessione Sessione
+@inject Toast Toast
+@inject NavigationManager Nav
+
+<PageTitle>Segnalazione · Condominio Digitale</PageTitle>
+
+<a class="link-indietro" href="segnalazioni"><Icona Nome="indietro" /> Segnalazioni</a>
+
+@if (S is null)
+{
+    @if (NonTrovata)
+    {
+        <section class="scheda vuoto"><p>Questa segnalazione non esiste più.</p></section>
+    }
+    else
+    {
+        <Caricamento Testo="Apro la segnalazione…" />
+    }
+}
+else
+{
+    <article class="scheda">
+        <span class="pillola @Formato.ClasseStato(S.Stato)">@Formato.Stato(S.Stato)</span>
+        <h1 class="titolo-pagina" style="margin-top:.6rem">@S.Titolo</h1>
+        <div class="meta">
+            <span>@S.DoveSi</span>
+            <span>· @Formato.QuandoCompleto(S.CreatoIl)</span>
+            <span>· @(S.Autore is null ? "ex inquilino" : $"{S.Autore.Nome}, int. {S.Autore.Interno}")</span>
+        </div>
+
+        <div class="avanzamento" aria-label="Avanzamento">
+            @foreach (var passo in Enum.GetValues<StatoSegnalazione>())
+            {
+                <span class="passo @(passo <= S.Stato ? "passo-fatto" : "") @(passo == S.Stato ? "passo-attuale" : "")">
+                    <i></i>@Formato.Stato(passo)
+                </span>
+            }
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(S.Descrizione))
+        {
+            <p class="testo-avviso" style="margin-top:1rem">@S.Descrizione</p>
+        }
+
+        @if (Foto.Count > 0)
+        {
+            <div class="galleria" style="margin-top:1rem">
+                @foreach (var f in Foto)
+                {
+                    if (Url.TryGetValue(f.Percorso, out var url))
+                    {
+                        <button class="galleria-foto" @onclick="() => Ingrandita = url" aria-label="Ingrandisci la foto">
+                            <img src="@url" alt="Foto della segnalazione" loading="lazy" />
+                        </button>
+                    }
+                }
+            </div>
+        }
+    </article>
+
+    @* ---- Succede anche a me ---- *@
+    <section class="scheda anche-a-me">
+        <span class="anche-a-me-numero">@NumeroConferme</span>
+        <span class="anche-a-me-testo">
+            @(NumeroConferme == 1 ? "vicino ha detto che succede anche a lui" : "vicini hanno detto che succede anche a loro")
+        </span>
+        @if (S.AutoreId != Sessione.Utente!.Id && S.Stato != StatoSegnalazione.Risolta)
+        {
+            <button class="btn btn-piccolo @(HoConfermato ? "btn-bordo" : "btn-primario")" disabled="@InCorso" @onclick="AncheAMe">
+                @(HoConfermato ? "Non più" : "Anche a me")
+            </button>
+        }
+    </section>
+
+    @* ---- Cronologia ---- *@
+    <section class="scheda">
+        <div class="scheda-testata">
+            <h2 class="titolo-sezione">Cronologia</h2>
+        </div>
+        <ul class="cronologia">
+            @foreach (var a in Cronologia)
+            {
+                <li>
+                    <span class="cronologia-punto"></span>
+                    <div class="cronologia-titolo">@Formato.Stato(a.Stato)</div>
+                    <div class="cronologia-quando">@Formato.QuandoCompleto(a.CreatoIl)@(a.Autore is null ? "" : $" · {a.Autore.Nome}")</div>
+                    @if (!string.IsNullOrWhiteSpace(a.Nota))
+                    {
+                        <p class="cronologia-nota">@a.Nota</p>
+                    }
+                </li>
+            }
+        </ul>
+    </section>
+
+    @if (Sessione.Admin)
+    {
+        <button class="btn btn-primario btn-largo" @onclick="ApriAggiorna"><Icona Nome="attrezzi" /> Aggiorna lo stato</button>
+        <button class="btn btn-pericolo-testo btn-largo" style="margin-top:.4rem" @onclick="() => ChiediElimina = true">
+            <Icona Nome="cestino" /> Elimina segnalazione
+        </button>
+
+        @if (Aggiorna)
+        {
+            <div class="velo" @onclick="() => Aggiorna = false"></div>
+            <div class="foglio" role="dialog" aria-modal="true" aria-label="Aggiorna lo stato">
+                <div class="foglio-maniglia"></div>
+                <h2 class="titolo-sezione">Aggiorna lo stato</h2>
+                <form class="modulo" @onsubmit="SalvaStato">
+                    <div class="scorciatoie">
+                        @foreach (var st in Enum.GetValues<StatoSegnalazione>())
+                        {
+                            <button type="button" class="scorciatoia @(NuovoStato == st ? "scorciatoia-scelta" : "")" @onclick="() => NuovoStato = st">
+                                @Formato.Stato(st)
+                            </button>
+                        }
+                    </div>
+                    <label class="campo">
+                        <span>Nota per i condomini <small>(facoltativa)</small></span>
+                        <textarea @bind="Nota" maxlength="1000" rows="3" placeholder="es. Chiamata la ditta Rossi, intervento previsto giovedì"></textarea>
+                    </label>
+                    <button type="submit" class="btn btn-primario btn-largo" disabled="@InCorso">Salva</button>
+                    <button type="button" class="btn btn-testo btn-largo" @onclick="() => Aggiorna = false">Annulla</button>
+                </form>
+            </div>
+        }
+
+        <Conferma @bind-Aperto="ChiediElimina" Titolo="Eliminare la segnalazione?" TestoConferma="Elimina"
+                  Pericolosa="true" AllaConferma="Elimina">
+            <p>Verranno cancellate anche foto, conferme e cronologia. Se il problema è risolto, meglio segnarla come "Risolta".</p>
+        </Conferma>
+    }
+}
+
+@if (Ingrandita is not null)
+{
+    <div class="lightbox" @onclick="() => Ingrandita = null">
+        <button class="pulsante-tondo" aria-label="Chiudi"><Icona Nome="x" /></button>
+        <img src="@Ingrandita" alt="Foto ingrandita" />
+    </div>
+}
+
+@code {
+    [Parameter] public long Id { get; set; }
+
+    private Segnalazione? S;
+    private bool NonTrovata, InCorso, HoConfermato, Aggiorna, ChiediElimina;
+    private int NumeroConferme;
+    private List<FotoSegnalazione> Foto = [];
+    private Dictionary<string, string> Url = [];
+    private List<AggiornamentoSegnalazione> Cronologia = [];
+    private StatoSegnalazione NuovoStato;
+    private string Nota = "";
+    private string? Ingrandita;
+
+    protected override Task OnParametersSetAsync() => Carica();
+
+    private async Task Carica()
+    {
+        try
+        {
+            var seg = Supabase.SelezionaUnoAsync<Segnalazione>($"segnalazioni?select={Segnalazione.Colonne}&id=eq.{Id}");
+            var foto = Supabase.SelezionaAsync<FotoSegnalazione>($"segnalazioni_foto?select=id,segnalazione_id,percorso,caricata_da&segnalazione_id=eq.{Id}&order=id");
+            var cron = Supabase.SelezionaAsync<AggiornamentoSegnalazione>($"segnalazioni_aggiornamenti?select={AggiornamentoSegnalazione.Colonne}&segnalazione_id=eq.{Id}&order=creato_il.desc,id.desc");
+            var mie = Supabase.SelezionaAsync<Lettura>($"segnalazioni_conferme?select=utente_id&segnalazione_id=eq.{Id}&utente_id=eq.{Sessione.Utente!.Id}");
+
+            S = await seg;
+            NonTrovata = S is null;
+            if (S is null) return;
+            NumeroConferme = S.NumeroConferme;
+            Foto = await foto;
+            Cronologia = await cron;
+            HoConfermato = (await mie).Count > 0;
+            Url = await Supabase.FirmaFileAsync("foto", Foto.Select(f => f.Percorso).ToList());
+        }
+        catch (ErroreSupabase e) { Toast.Errore(e.Message); NonTrovata = S is null; }
+    }
+
+    private async Task AncheAMe()
+    {
+        InCorso = true;
+        try
+        {
+            if (HoConfermato)
+            {
+                await Supabase.EliminaAsync($"segnalazioni_conferme?segnalazione_id=eq.{Id}&utente_id=eq.{Sessione.Utente!.Id}");
+                HoConfermato = false; NumeroConferme--;
+            }
+            else
+            {
+                await Supabase.InserisciAsync("segnalazioni_conferme", new { segnalazione_id = Id });
+                HoConfermato = true; NumeroConferme++;
+                Toast.Ok("Grazie: così l'amministratore sa che il problema riguarda più persone.");
+            }
+        }
+        catch (ErroreSupabase e) { Toast.Errore(e.Message); }
+        finally { InCorso = false; }
+    }
+
+    private void ApriAggiorna()
+    {
+        NuovoStato = S!.Stato == StatoSegnalazione.Risolta ? S.Stato : S.Stato + 1;
+        Nota = "";
+        Aggiorna = true;
+    }
+
+    private async Task SalvaStato()
+    {
+        InCorso = true;
+        try
+        {
+            await Supabase.InserisciAsync("segnalazioni_aggiornamenti", new
+            {
+                segnalazione_id = Id,
+                stato = NuovoStato,
+                nota = string.IsNullOrWhiteSpace(Nota) ? null : Nota.Trim(),
+            });
+            Aggiorna = false;
+            Toast.Ok($"Stato aggiornato: {Formato.Stato(NuovoStato)}.");
+            await Carica();
+        }
+        catch (ErroreSupabase e) { Toast.Errore(e.Message); }
+        finally { InCorso = false; }
+    }
+
+    private async Task Elimina()
+    {
+        try
+        {
+            await Supabase.EliminaFileAsync("foto", Foto.Select(f => f.Percorso).ToList());
+            await Supabase.EliminaAsync($"segnalazioni?id=eq.{Id}");
+            Toast.Ok("Segnalazione eliminata.");
+            Nav.NavigateTo("segnalazioni");
+        }
+        catch (ErroreSupabase e) { Toast.Errore(e.Message); }
+    }
+}

@@ -51,4 +51,40 @@ public static class Formato
         var h = DateTime.Now.Hour;
         return h < 13 ? "Buongiorno" : h < 18 ? "Buon pomeriggio" : "Buonasera";
     }
+
+    public static string Stato(StatoSegnalazione s) => s switch
+    {
+        StatoSegnalazione.Ricevuta => "Ricevuta",
+        StatoSegnalazione.PresaInCarico => "Presa in carico",
+        StatoSegnalazione.TecnicoChiamato => "Tecnico chiamato",
+        _ => "Risolta",
+    };
+
+    /// <summary>Classe della pillola per lo stato di una segnalazione.</summary>
+    public static string ClasseStato(StatoSegnalazione s) => s switch
+    {
+        StatoSegnalazione.Ricevuta => "pillola-spenta",
+        StatoSegnalazione.PresaInCarico => "pillola-attesa",
+        StatoSegnalazione.TecnicoChiamato => "pillola-tecnico",
+        _ => "",
+    };
+
+    public static string QuandoCompleto(DateTimeOffset d)
+    {
+        var l = d.ToLocalTime();
+        return $"{Data(d)} · {l.Hour:00}:{l.Minute:00}";
+    }
+
+    /// <summary>"oggi", "ieri", "3 giorni fa"… per raggruppare gli elenchi.</summary>
+    public static string Gruppo(DateTimeOffset d)
+    {
+        var giorni = (DateTimeOffset.Now.Date - d.ToLocalTime().Date).Days;
+        return giorni switch
+        {
+            <= 0 => "Oggi",
+            1 => "Ieri",
+            < 7 => $"{giorni} giorni fa",
+            _ => $"{Mesi[d.ToLocalTime().Month - 1][..1].ToUpperInvariant()}{Mesi[d.ToLocalTime().Month - 1][1..]} {d.ToLocalTime().Year}",
+        };
+    }
 }

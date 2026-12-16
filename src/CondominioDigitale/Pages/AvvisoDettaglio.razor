@@ -1,0 +1,157 @@
+@page "/avvisi/{Id:long}"
+@inject SupabaseClient Supabase
+@inject Sessione Sessione
+@inject Toast Toast
+@inject NavigationManager Nav
+
+<PageTitle>Avviso · Condominio Digitale</PageTitle>
+
+<a class="link-indietro" href="avvisi"><Icona Nome="indietro" /> Avvisi</a>
+
+@if (A is null)
+{
+    @if (NonTrovato)
+    {
+        <section class="scheda vuoto"><p>Questo avviso non esiste più.</p></section>
+    }
+    else
+    {
+        <Caricamento Testo="Apro l'avviso…" />
+    }
+}
+else
+{
+    <article class="scheda">
+        @if (A.InEvidenza)
+        {
+            <span class="pillola">In evidenza</span>
+        }
+        <h1 class="titolo-pagina" style="margin-top:.6rem">@A.Titolo</h1>
+        <div class="meta">
+            <span>@Formato.QuandoCompleto(A.CreatoIl)</span>
+            @if (A.Autore is not null)
+            {
+                <span>· @A.Autore.Nome</span>
+            }
+            @if (A.AggiornatoIl - A.CreatoIl > TimeSpan.FromMinutes(1))
+            {
+                <span>· modificato @Formato.Quando(A.AggiornatoIl)</span>
+            }
+        </div>
+        <p class="testo-avviso">@A.Testo</p>
+    </article>
+
+    @if (MiaLettura is { } l)
+    {
+        <div class="conferma-lettura"><Icona Nome="spunta" /> Hai confermato la lettura @Formato.Quando(l)</div>
+    }
+    else
+    {
+        <button class="btn btn-primario btn-largo" disabled="@InCorso" @onclick="ConfermaLettura">
+            <Icona Nome="spunta" /> Confermo di aver letto
+        </button>
+    }
+
+    @if (Sessione.Admin && Inquilini is not null)
+    {
+        var letti = Inquilini.Where(p => Letture.ContainsKey(p.Id)).OrderBy(p => Letture[p.Id]).ToList();
+        var mancanti = Inquilini.Where(p => !Letture.ContainsKey(p.Id)).OrderBy(p => p.Piano).ThenBy(p => p.Interno).ToList();
+        var perc = Inquilini.Count == 0 ? 0 : letti.Count * 100 / Inquilini.Count;
+
+        <section class="scheda" style="margin-top:.9rem">
+            <div class="scheda-testata">
+                <h2 class="titolo-sezione">Conferme di lettura</h2>
+                <span class="occhiello">@letti.Count su @Inquilini.Count</span>
+            </div>
+            <div class="barra-progresso"><i style="width:@perc%"></i></div>
+
+            @if (mancanti.Count > 0)
+            {
+                <p class="etichetta-gruppo">Non ancora letto</p>
+                @foreach (var p in mancanti)
+                {
+                    <div class="riga">
+                        <span class="avatar avatar-inattesa">@Formato.Iniziali(p.Nome)</span>
+                        <span class="riga-corpo"><span class="riga-titolo">@p.Nome</span></span>
+                        <span class="riga-destra"><span class="riga-nota">Int. @p.Interno · @Formato.PianoBreve(p.Piano)</span></span>
+                    </div>
+                }
+            }
+            @if (letti.Count > 0)
+            {
+                <p class="etichetta-gruppo">Letto</p>
+                @foreach (var p in letti)
+                {
+                    <div class="riga">
+                        <span class="avatar">@Formato.Iniziali(p.Nome)</span>
+                        <span class="riga-corpo"><span class="riga-titolo">@p.Nome</span></span>
+                        <span class="riga-destra"><span class="riga-nota">@Formato.Quando(Letture[p.Id])</span></span>
+                    </div>
+                }
+            }
+        </section>
+
+        <div class="riga-azioni" style="margin-top:.4rem">
+            <a class="btn btn-bordo" href="avvisi/@A.Id/modifica"><Icona Nome="matita" /> Modifica</a>
+            <button class="btn btn-pericolo-testo" @onclick="() => ChiediElimina = true"><Icona Nome="cestino" /> Elimina</button>
+        </div>
+
+        <Conferma @bind-Aperto="ChiediElimina" Titolo="Eliminare questo avviso?" TestoConferma="Elimina"
+                  Pericolosa="true" AllaConferma="Elimina">
+            <p>Verranno cancellate anche le conferme di lettura.</p>
+        </Conferma>
+    }
+}
+
+@code {
+    [Parameter] public long Id { get; set; }
+
+    private Avviso? A;
+    private bool NonTrovato, InCorso, ChiediElimina;
+    private DateTimeOffset? MiaLettura;
+    private List<Profilo>? Inquilini;
+    private Dictionary<Guid, DateTimeOffset> Letture = [];
+
+    protected override async Task OnParametersSetAsync()
+    {
+        try
+        {
+            A = await Supabase.SelezionaUnoAsync<Avviso>($"avvisi?select={Avviso.Colonne}&id=eq.{Id}");
+            NonTrovato = A is null;
+            if (A is null) return;
+
+            var letture = await Supabase.SelezionaAsync<Lettura>($"avvisi_letture?select=avviso_id,utente_id,letto_il&avviso_id=eq.{Id}");
+            Letture = letture.ToDictionary(l => l.UtenteId, l => l.LettoIl);
+            MiaLettura = Letture.TryGetValue(Sessione.Utente!.Id, out var mia) ? mia : null;
+
+            if (Sessione.Admin)
+                Inquilini = await Supabase.SelezionaAsync<Profilo>($"profili?select={Profilo.Colonne}&stato=eq.attivo");
+        }
+        catch (ErroreSupabase e) { Toast.Errore(e.Message); NonTrovato = A is null; }
+    }
+
+    private async Task ConfermaLettura()
+    {
+        InCorso = true;
+        try
+        {
+            await Supabase.InserisciAsync("avvisi_letture", new { avviso_id = Id });
+            MiaLettura = DateTimeOffset.Now;
+            Letture[Sessione.Utente!.Id] = MiaLettura.Value;
+            Toast.Ok("Lettura confermata. Grazie!");
+        }
+        catch (ErroreSupabase e) { Toast.Errore(e.Message); }
+        finally { InCorso = false; }
+    }
+
+    private async Task Elimina()
+    {
+        try
+        {
+            await Supabase.EliminaAsync($"avvisi?id=eq.{Id}");
+            Toast.Ok("Avviso eliminato.");
+            Nav.NavigateTo("avvisi");
+        }
+        catch (ErroreSupabase e) { Toast.Errore(e.Message); }
+    }
+}

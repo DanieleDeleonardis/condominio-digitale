@@ -142,7 +142,8 @@
     {
         try
         {
-            // TODO fase 2: prima cancellare le proprie foto dal bucket "foto" tramite l'API Storage.
+            // Le foto nello storage non si cancellano via SQL: le toglie prima l'app.
+            await Supabase.EliminaFotoUtenteAsync(P.Id);
             await Supabase.RpcAsync("elimina_mio_account");
             await Sessione.DimenticaAsync();
             Toast.Ok("Account eliminato. Arrivederci!");

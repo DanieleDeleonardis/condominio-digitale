@@ -1,0 +1,27 @@
+@* Una segnalazione in un elenco. *@
+<a class="riga riga-toccabile" href="segnalazioni/@S.Id">
+    <span class="avatar avatar-icona stato-@Stato"><Icona Nome="@(S.Stato == StatoSegnalazione.Risolta ? "spunta" : "attrezzi")" /></span>
+    <span class="riga-corpo">
+        <span class="riga-titolo">@S.Titolo</span>
+        <span class="riga-sotto">@S.DoveSi · @Formato.Quando(S.CreatoIl)</span>
+    </span>
+    <span class="riga-destra">
+        <span class="pillola @Formato.ClasseStato(S.Stato)">@Formato.Stato(S.Stato)</span>
+        @if (S.NumeroConferme > 0)
+        {
+            <span class="riga-nota">+@S.NumeroConferme anche a loro</span>
+        }
+    </span>
+</a>
+
+@code {
+    [Parameter, EditorRequired] public Segnalazione S { get; set; } = default!;
+
+    private string Stato => S.Stato switch
+    {
+        StatoSegnalazione.Ricevuta => "ricevuta",
+        StatoSegnalazione.PresaInCarico => "presa_in_carico",
+        StatoSegnalazione.TecnicoChiamato => "tecnico_chiamato",
+        _ => "risolta",
+    };
+}

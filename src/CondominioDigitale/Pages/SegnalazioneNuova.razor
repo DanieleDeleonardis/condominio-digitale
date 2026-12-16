@@ -1,0 +1,238 @@
+@page "/segnalazioni/nuova"
+@using Microsoft.AspNetCore.Components.Forms
+@inject SupabaseClient Supabase
+@inject Sessione Sessione
+@inject Toast Toast
+@inject NavigationManager Nav
+
+<PageTitle>Nuova segnalazione · Condominio Digitale</PageTitle>
+
+<a class="link-indietro" href="segnalazioni"><Icona Nome="indietro" /> Nuova segnalazione</a>
+
+<form class="modulo" @onsubmit="Invia">
+    <section class="scheda">
+        <h2 class="titolo-sezione">Dove</h2>
+        @if (Impianti.Count > 0)
+        {
+            <label class="campo">
+                <span>Impianto</span>
+                <select value="@(ImpiantoId?.ToString() ?? "")" @onchange="ScegliImpianto">
+                    <option value="">Altro luogo…</option>
+                    @foreach (var i in Impianti)
+                    {
+                        <option value="@i.Id">@i.Nome</option>
+                    }
+                </select>
+            </label>
+        }
+        @if (ImpiantoId is null)
+        {
+            <div class="scorciatoie" style="margin-bottom:.7rem">
+                @foreach (var l in LuoghiComuni)
+                {
+                    <button type="button" class="scorciatoia @(Luogo == l ? "scorciatoia-scelta" : "")" @onclick="() => Luogo = l">@l</button>
+                }
+            </div>
+            <label class="campo">
+                <span>Luogo</span>
+                <input @bind="Luogo" maxlength="80" placeholder="es. Pianerottolo 2° piano" />
+            </label>
+        }
+    </section>
+
+    @if (Simili.Count > 0)
+    {
+        <section class="simili">
+            <h2 class="titolo-sezione">È già stato segnalato?</h2>
+            <p class="nota">Se è lo stesso problema, tocca "Succede anche a me" invece di aprirne uno nuovo.</p>
+            @foreach (var s in Simili)
+            {
+                <div class="riga">
+                    <span class="riga-corpo">
+                        <span class="riga-titolo">@s.Titolo</span>
+                        <span class="riga-sotto">@Formato.Stato(s.Stato) · @Formato.Quando(s.CreatoIl)</span>
+                    </span>
+                    <button type="button" class="btn btn-primario btn-piccolo" @onclick="() => AncheAMe(s)">Succede anche a me</button>
+                </div>
+            }
+        </section>
+    }
+
+    <section class="scheda">
+        <h2 class="titolo-sezione">Cosa succede</h2>
+        <div class="modulo">
+            <label class="campo">
+                <span>Titolo</span>
+                <input @bind="Titolo" maxlength="120" placeholder="es. L'ascensore si blocca al 2° piano" required />
+            </label>
+            <label class="campo">
+                <span>Descrizione <small>(facoltativa)</small></span>
+                <textarea @bind="Descrizione" maxlength="2000" rows="4" placeholder="Da quando, quanto spesso, cosa hai notato…"></textarea>
+            </label>
+        </div>
+    </section>
+
+    <section class="scheda">
+        <div class="scheda-testata">
+            <h2 class="titolo-sezione">Foto</h2>
+            <span class="occhiello">@Foto.Count/@MaxFoto</span>
+        </div>
+        <div class="galleria">
+            @foreach (var f in Foto)
+            {
+                <div class="galleria-foto">
+                    <img src="@f.Anteprima" alt="Foto allegata" />
+                    <button type="button" class="galleria-togli" aria-label="Togli foto" @onclick="() => Foto.Remove(f)"><Icona Nome="x" /></button>
+                </div>
+            }
+            @if (Foto.Count < MaxFoto)
+            {
+                <label class="aggiungi-foto">
+                    <Icona Nome="fotocamera" />
+                    @(Elaboro ? "Preparo…" : "Aggiungi")
+                    <InputFile accept="image/*" multiple OnChange="AggiungiFoto" />
+                </label>
+            }
+        </div>
+    </section>
+
+    @if (Errore is not null)
+    {
+        <p class="nota nota-errore" role="alert">@Errore</p>
+    }
+
+    <button type="submit" class="btn btn-primario btn-largo" disabled="@(InCorso || Elaboro)">
+        @(InCorso ? Avanzamento : "Invia segnalazione")
+    </button>
+</form>
+
+@code {
+    [SupplyParameterFromQuery(Name = "impianto")] public long? ImpiantoQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "luogo")] public string? LuogoQuery { get; set; }
+
+    private const int MaxFoto = 3;
+    private static readonly string[] LuoghiComuni = ["Ascensore", "Cancello", "Portone", "Garage", "Scale", "Androne", "Cortile", "Luci"];
+
+    private sealed record FotoNuova(byte[] Dati, string Anteprima);
+
+    private List<Impianto> Impianti = [];
+    private long? ImpiantoId;
+    private string Luogo = "", Titolo = "", Descrizione = "";
+    private List<FotoNuova> Foto = [];
+    private List<Segnalazione> Simili = [];
+    private bool InCorso, Elaboro;
+    private string? Errore;
+    private string Avanzamento = "Invio…";
+
+    protected override async Task OnInitializedAsync()
+    {
+        Luogo = LuogoQuery ?? "";
+        try
+        {
+            Impianti = await Supabase.SelezionaAsync<Impianto>("impianti?select=id,nome,descrizione,codice,attivo&attivo=eq.true&order=nome");
+            if (ImpiantoQuery is { } q && Impianti.Any(i => i.Id == q))
+            {
+                ImpiantoId = q;
+                await CercaSimili();
+            }
+        }
+        catch (ErroreSupabase e) { Toast.Errore(e.Message); }
+    }
+
+    private async Task ScegliImpianto(ChangeEventArgs e)
+    {
+        ImpiantoId = long.TryParse(e.Value?.ToString(), out var id) ? id : null;
+        await CercaSimili();
+    }
+
+    private async Task CercaSimili()
+    {
+        Simili = ImpiantoId is null ? [] :
+            await Supabase.SelezionaAsync<Segnalazione>(
+                $"segnalazioni?select={Segnalazione.Colonne}&impianto_id=eq.{ImpiantoId}&stato=neq.risolta&order=creato_il.desc&limit=5");
+    }
+
+    private async Task AncheAMe(Segnalazione s)
+    {
+        try
+        {
+            if (s.AutoreId != Sessione.Utente!.Id)
+                await Supabase.InserisciAsync("segnalazioni_conferme", new { segnalazione_id = s.Id });
+            Toast.Ok("Grazie: abbiamo aggiunto la tua conferma.");
+            Nav.NavigateTo($"segnalazioni/{s.Id}");
+        }
+        catch (ErroreSupabase e)
+        {
+            if (e.Codice == "23505") Nav.NavigateTo($"segnalazioni/{s.Id}");
+            else Toast.Errore(e.Message);
+        }
+    }
+
+    private async Task AggiungiFoto(InputFileChangeEventArgs e)
+    {
+        Elaboro = true;
+        try
+        {
+            foreach (var file in e.GetMultipleFiles(MaxFoto).Take(MaxFoto - Foto.Count))
+            {
+                // Il browser ridimensiona la foto (max 1600 px) e la converte in JPEG: pesa molto meno.
+                var ridotta = await file.RequestImageFileAsync("image/jpeg", 1600, 1600);
+                await using var flusso = ridotta.OpenReadStream(maxAllowedSize: 5 * 1024 * 1024);
+                using var memoria = new MemoryStream();
+                await flusso.CopyToAsync(memoria);
+                var dati = memoria.ToArray();
+                Foto.Add(new FotoNuova(dati, "data:image/jpeg;base64," + Convert.ToBase64String(dati)));
+            }
+        }
+        catch (Exception)
+        {
+            Toast.Errore("Non riesco a leggere questa foto. Prova con un'altra.");
+        }
+        finally { Elaboro = false; }
+    }
+
+    private async Task Invia()
+    {
+        Errore = Titolo.Trim().Length < 3 ? "Scrivi un titolo di almeno 3 caratteri."
+               : ImpiantoId is null && string.IsNullOrWhiteSpace(Luogo) ? "Indica dove si trova il problema." : null;
+        if (Errore is not null) return;
+
+        InCorso = true;
+        Avanzamento = "Invio…";
+        long? id = null;
+        try
+        {
+            var nuova = (await Supabase.InserisciAsync<Segnalazione>("segnalazioni", new
+            {
+                titolo = Titolo.Trim(),
+                descrizione = string.IsNullOrWhiteSpace(Descrizione) ? null : Descrizione.Trim(),
+                impianto_id = ImpiantoId,
+                luogo = ImpiantoId is null ? Luogo.Trim() : null,
+            })).First();
+            id = nuova.Id;
+
+            var utente = Sessione.Utente!.Id;
+            for (var i = 0; i < Foto.Count; i++)
+            {
+                Avanzamento = $"Carico la foto {i + 1} di {Foto.Count}…";
+                StateHasChanged();
+                var percorso = $"{utente}/{nuova.Id}-{Guid.NewGuid():N}.jpg";
+                await Supabase.CaricaFileAsync("foto", percorso, Foto[i].Dati, "image/jpeg");
+                await Supabase.InserisciAsync("segnalazioni_foto", new { segnalazione_id = nuova.Id, percorso });
+            }
+
+            Toast.Ok("Segnalazione inviata. Grazie!");
+            Nav.NavigateTo($"segnalazioni/{nuova.Id}", replace: true);
+        }
+        catch (ErroreSupabase e)
+        {
+            if (id is not null)
+            {
+                Toast.Errore("Segnalazione inviata, ma alcune foto non sono state caricate.");
+                Nav.NavigateTo($"segnalazioni/{id}", replace: true);
+            }
+            else Errore = e.Message;
+        }
+        finally { InCorso = false; }
+    }
+}

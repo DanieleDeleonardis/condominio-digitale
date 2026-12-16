@@ -29,7 +29,7 @@ Analisi completa: https://claude.ai/artifact/L6gUHP8dfrrEAYcFz7qQNv
 ## Fasi
 
 1. ✅ Base, iscrizione, approvazione, pannello inquilini
-2. Avvisi e segnalazioni (con foto)
+2. ✅ Avvisi e segnalazioni (con foto)
 3. Chat e bacheca
 4. QR code e storico impianti
 5. Notifiche push e test con 2-3 vicini
@@ -62,8 +62,15 @@ src/CondominioDigitale/
 - Testo dell'interfaccia, commenti e messaggi d'errore in italiano. Date formattate con `Servizi/Formato.cs`
   (`InvariantGlobalization` è attivo).
 - Le istruzioni per l'utente devono essere eseguibili da telefono (GitHub web/app, dashboard Supabase nel browser).
-- Supabase non permette di cancellare file dello storage via SQL: prima di eliminare un account (fase 2 in poi)
-  l'app deve cancellare le foto dell'utente dal bucket `foto` con l'API Storage (vedi i TODO in `IlMioProfilo.razor`
-  e `Admin/Inquilini.razor`).
+- Supabase non permette di cancellare file dello storage via SQL: prima di eliminare un account l'app cancella
+  le foto dell'utente con `SupabaseClient.EliminaFotoUtenteAsync` (bucket privato `foto`, percorsi `<id utente>/<file>`).
+  Le foto si mostrano con URL firmati (`FirmaFileAsync`); il browser le riduce a 1600 px JPEG prima del caricamento.
+- **Embedding PostgREST:** tra `avvisi`/`segnalazioni` e `profili` esistono due relazioni (autore e letture/conferme),
+  quindi l'autore va incorporato indicando la chiave: `autore:profili!avvisi_autore_id_fkey(...)`,
+  `autore:profili!segnalazioni_autore_id_fkey(...)`. I conteggi si chiedono così: `conferme:segnalazioni_conferme(count)`.
+- Lo stato di una segnalazione si cambia inserendo una riga in `segnalazioni_aggiornamenti` (un trigger aggiorna
+  `segnalazioni.stato`): è anche la cronologia mostrata agli inquilini.
+- Le query nuove vanno provate contro un vero PostgREST (nel container: PostgreSQL + stub di `auth`/`storage` +
+  binario `postgrest`), non solo con dati simulati.
 - GitHub Pages: in `index.html` la base resta `<base href="/" />`; il workflow la sostituisce con `/<nome-repo>/`
   e ricalcola l'impronta di `index.html` in `service-worker-assets.js`. Se cambi il tag `<base>`, aggiorna anche il workflow.

@@ -641,6 +641,187 @@ h1:focus { outline: none; }
 .zona-pericolo { text-align: center; padding: 1.4rem 1rem; }
 .zona-pericolo p { font-size: .8rem; color: var(--testo-3); margin: .2rem 0 .6rem; }
 
+/* ---------- Fase 2: avvisi e segnalazioni ---------- */
+
+.testata-pagina { display: flex; align-items: center; justify-content: space-between; gap: .8rem; margin: .4rem 0 1rem; }
+.testata-pagina .titolo-pagina { margin: 0; }
+
+.pillola-tecnico { background: #e2efed; color: #2c7a6f; }
+.pillola-nuovo { background: var(--verde); color: #fff; }
+
+.avatar-icona { background: var(--menta); color: var(--verde); position: relative; }
+.avatar-icona .icona { width: 19px; height: 19px; }
+.avatar-icona.stato-ricevuta { background: var(--tenue); color: var(--testo-2); }
+.avatar-icona.stato-presa_in_carico { background: var(--ambra); color: var(--ambra-testo); }
+.avatar-icona.stato-tecnico_chiamato { background: #e2efed; color: #2c7a6f; }
+.avatar-icona.stato-risolta { background: var(--menta); color: var(--verde); }
+.puntino-nuovo {
+    position: absolute;
+    top: 1px;
+    right: 1px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--pericolo);
+    border: 2px solid var(--superficie);
+}
+.riga-titolo-forte { font-weight: 700; }
+
+.campo textarea { min-height: 120px; resize: vertical; line-height: 1.5; }
+
+.testo-avviso { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .95rem; line-height: 1.6; margin: 0; }
+.meta { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .6rem; font-size: .78rem; color: var(--testo-3); margin: .2rem 0 1rem; }
+
+.conferma-lettura { display: flex; align-items: center; gap: .6rem; padding: .8rem 1rem; border-radius: var(--raggio-piccolo); background: var(--menta); color: var(--menta-testo); font-weight: 600; font-size: .88rem; }
+
+.barra-progresso { height: 6px; border-radius: 3px; background: var(--tenue); overflow: hidden; margin: .5rem 0 .3rem; }
+.barra-progresso i { display: block; height: 100%; border-radius: 3px; background: var(--verde); }
+
+/* Avanzamento a 4 passi dello stato */
+.avanzamento { display: grid; grid-template-columns: repeat(4, 1fr); gap: .35rem; margin: 1rem 0 .4rem; }
+.passo { display: flex; flex-direction: column; gap: .35rem; font-size: .66rem; color: var(--testo-3); line-height: 1.2; }
+.passo i { display: block; height: 4px; border-radius: 2px; background: var(--tenue); }
+.passo-fatto i { background: var(--verde); }
+.passo-fatto { color: var(--testo-2); }
+.passo-attuale { color: var(--verde); font-weight: 700; }
+
+/* Foto */
+.galleria { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; }
+.galleria-foto {
+    position: relative;
+    aspect-ratio: 1;
+    border-radius: var(--raggio-piccolo);
+    overflow: hidden;
+    background: var(--tenue);
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+}
+.galleria-foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.galleria-togli {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 0;
+    display: grid;
+    place-items: center;
+    background: rgba(18, 26, 24, .7);
+    color: #fff;
+    cursor: pointer;
+}
+.galleria-togli .icona { width: 14px; height: 14px; }
+.aggiungi-foto {
+    aspect-ratio: 1;
+    border-radius: var(--raggio-piccolo);
+    border: 1.5px dashed var(--linea);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: .3rem;
+    color: var(--testo-3);
+    font-size: .74rem;
+    cursor: pointer;
+    position: relative;
+    background: var(--superficie);
+}
+.aggiungi-foto input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.aggiungi-foto .icona { width: 24px; height: 24px; }
+
+.lightbox {
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    display: grid;
+    place-items: center;
+    padding: 1rem;
+    background: rgba(8, 14, 12, .92);
+    animation: compari .15s ease-out;
+}
+.lightbox img { max-width: 100%; max-height: 86dvh; border-radius: var(--raggio-piccolo); }
+.lightbox button { position: absolute; top: calc(1rem + var(--sicuro-alto)); right: 1rem; }
+.lightbox .pulsante-tondo { background: rgba(255, 255, 255, .15); color: #fff; }
+
+/* Scorciatoie (come i tagli $50 / $100) */
+.scorciatoie { display: flex; flex-wrap: wrap; gap: .45rem; }
+.scorciatoia {
+    min-height: 38px;
+    padding: .35rem .95rem;
+    border-radius: 999px;
+    border: 0;
+    font: inherit;
+    font-size: .82rem;
+    font-weight: 600;
+    background: var(--menta);
+    color: var(--menta-testo);
+    cursor: pointer;
+}
+.scorciatoia-scelta { background: var(--verde); color: #fff; }
+
+/* "Succede anche a me" */
+.anche-a-me { display: flex; align-items: center; gap: .9rem; }
+.anche-a-me-numero { font-size: 1.6rem; font-weight: 600; letter-spacing: -.02em; line-height: 1; }
+.anche-a-me-testo { flex: 1; font-size: .8rem; color: var(--testo-2); line-height: 1.35; }
+
+/* Cronologia */
+.cronologia { list-style: none; margin: 0; padding: 0; }
+.cronologia li { position: relative; padding: 0 0 1.1rem 1.6rem; }
+.cronologia li:last-child { padding-bottom: 0; }
+.cronologia li::before {
+    content: "";
+    position: absolute;
+    left: 5px;
+    top: 16px;
+    bottom: -2px;
+    width: 1.5px;
+    background: var(--linea);
+}
+.cronologia li:last-child::before { display: none; }
+.cronologia-punto { position: absolute; left: 0; top: 4px; width: 12px; height: 12px; border-radius: 50%; background: var(--superficie); border: 2px solid var(--verde-medio); }
+.cronologia li:first-child .cronologia-punto { background: var(--verde); border-color: var(--verde); }
+.cronologia-titolo { font-weight: 600; font-size: .88rem; }
+.cronologia-quando { font-size: .72rem; color: var(--testo-3); }
+.cronologia-nota { margin: .3rem 0 0; font-size: .85rem; color: var(--testo-2); white-space: pre-wrap; }
+
+/* Interruttore (sì/no) */
+.interruttore { display: flex; align-items: center; justify-content: space-between; gap: 1rem; font-size: .9rem; }
+.interruttore input {
+    appearance: none;
+    -webkit-appearance: none;
+    flex: none;
+    width: 46px;
+    height: 28px;
+    border-radius: 14px;
+    background: var(--linea);
+    position: relative;
+    cursor: pointer;
+    transition: background .15s;
+    margin: 0;
+}
+.interruttore input::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #fff;
+    transition: transform .15s;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .2);
+}
+.interruttore input:checked { background: var(--verde); }
+.interruttore input:checked::after { transform: translateX(18px); }
+.interruttore small { display: block; color: var(--testo-3); font-size: .76rem; }
+
+.simili { background: var(--ambra); border-radius: var(--raggio); padding: 1rem 1.05rem; margin-bottom: .9rem; }
+.simili .titolo-sezione { margin-bottom: .3rem; }
+.simili .nota { color: var(--ambra-testo); }
+.simili .riga { border-top: 1px solid rgba(138, 100, 24, .15); }
+
 /* ---------- Foglio dal basso (dialoghi) ---------- */
 
 .velo { position: fixed; inset: 0; z-index: 40; background: rgba(10, 20, 17, .4); animation: compari .18s ease-out; }

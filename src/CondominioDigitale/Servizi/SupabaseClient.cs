@@ -231,11 +231,72 @@ public sealed class SupabaseClient(HttpClient http, SupabaseOpzioni opzioni, IJS
     }
 
     // =================================================================
+    //  STORAGE (/storage/v1) — bucket privati, protetti dalle policy su storage.objects
+    // =================================================================
+
+    public async Task CaricaFileAsync(string bucket, string percorso, byte[] dati, string tipo)
+    {
+        using var _ = await InviaAsync(HttpMethod.Post, $"{Base}/storage/v1/object/{bucket}/{percorso}", null,
+            contenuto: () =>
+            {
+                var c = new ByteArrayContent(dati);
+                c.Headers.ContentType = new(tipo);
+                return c;
+            });
+    }
+
+    /// <summary>Indirizzi temporanei (firmati) per mostrare file privati. Chiave: percorso, valore: URL.</summary>
+    public async Task<Dictionary<string, string>> FirmaFileAsync(string bucket, IReadOnlyCollection<string> percorsi, int secondi = 3600)
+    {
+        if (percorsi.Count == 0) return [];
+        using var risposta = await InviaAsync(HttpMethod.Post, $"{Base}/storage/v1/object/sign/{bucket}",
+            // JsonObject: i nomi restano così come sono (l'API Storage vuole "expiresIn", non "expires_in").
+            new System.Text.Json.Nodes.JsonObject
+            {
+                ["expiresIn"] = secondi,
+                ["paths"] = new System.Text.Json.Nodes.JsonArray(percorsi.Select(p => (System.Text.Json.Nodes.JsonNode?)p).ToArray()),
+            });
+        var righe = await LeggiAsync<List<JsonElement>>(risposta) ?? [];
+        var esito = new Dictionary<string, string>();
+        foreach (var r in righe)
+        {
+            var percorso = Leggi(r, "path");
+            var url = Leggi(r, "signedURL") ?? Leggi(r, "signedUrl");
+            if (percorso is not null && !string.IsNullOrEmpty(url))
+                esito[percorso] = url.StartsWith("http") ? url : $"{Base}/storage/v1{url}";
+        }
+        return esito;
+    }
+
+    /// <summary>Nomi dei file dentro una cartella del bucket (senza la cartella).</summary>
+    public async Task<List<string>> ElencaFileAsync(string bucket, string cartella)
+    {
+        using var risposta = await InviaAsync(HttpMethod.Post, $"{Base}/storage/v1/object/list/{bucket}",
+            new { prefix = cartella, limit = 1000, offset = 0 });
+        var righe = await LeggiAsync<List<JsonElement>>(risposta) ?? [];
+        return righe.Select(r => Leggi(r, "name")).Where(n => !string.IsNullOrEmpty(n)).Select(n => n!).ToList();
+    }
+
+    public async Task EliminaFileAsync(string bucket, IReadOnlyCollection<string> percorsi)
+    {
+        if (percorsi.Count == 0) return;
+        using var _ = await InviaAsync(HttpMethod.Delete, $"{Base}/storage/v1/object/{bucket}", new { prefixes = percorsi });
+    }
+
+    /// <summary>Cancella tutte le foto caricate da un utente (prima di eliminarne l'account).</summary>
+    public async Task EliminaFotoUtenteAsync(Guid utente)
+    {
+        var nomi = await ElencaFileAsync("foto", utente.ToString());
+        await EliminaFileAsync("foto", nomi.Select(n => $"{utente}/{n}").ToList());
+        await EliminaAsync($"segnalazioni_foto?caricata_da=eq.{utente}");
+    }
+
+    // =================================================================
     //  HTTP
     // =================================================================
 
     private async Task<HttpResponseMessage> InviaAsync(HttpMethod metodo, string url, object? corpo,
-        bool autenticato = true, string? prefer = null, bool riprova = true)
+        bool autenticato = true, string? prefer = null, bool riprova = true, Func<HttpContent>? contenuto = null)
     {
         if (!Configurato)
             throw new ErroreSupabase("L'app non è ancora collegata a Supabase: compila wwwroot/appsettings.json.");
@@ -248,7 +309,9 @@ public sealed class SupabaseClient(HttpClient http, SupabaseOpzioni opzioni, IJS
             richiesta.Headers.Authorization = new("Bearer", token);
         }
         if (prefer is not null) richiesta.Headers.TryAddWithoutValidation("Prefer", prefer);
-        if (corpo is not null)
+        if (contenuto is not null)
+            richiesta.Content = contenuto();
+        else if (corpo is not null)
             richiesta.Content = new StringContent(JsonSerializer.Serialize(corpo, Json.Opzioni), Encoding.UTF8, "application/json");
 
         var risposta = await EseguiAsync(richiesta);
@@ -258,7 +321,7 @@ public sealed class SupabaseClient(HttpClient http, SupabaseOpzioni opzioni, IJS
         {
             risposta.Dispose();
             Sessione.ExpiresAt = 0;
-            return await InviaAsync(metodo, url, corpo, autenticato, prefer, riprova: false);
+            return await InviaAsync(metodo, url, corpo, autenticato, prefer, riprova: false, contenuto);
         }
 
         await VerificaAsync(risposta);

@@ -69,3 +69,99 @@ public sealed class SessioneAuth
     [JsonIgnore]
     public bool InScadenza => DateTimeOffset.UtcNow.ToUnixTimeSeconds() > ExpiresAt - 60;
 }
+
+// ---- Fase 2: avvisi e segnalazioni ----
+
+public enum StatoSegnalazione { Ricevuta, PresaInCarico, TecnicoChiamato, Risolta }
+
+/// <summary>Nome e interno di chi ha scritto (risorsa incorporata da PostgREST: autore:profili(...)).</summary>
+public sealed class Autore
+{
+    public string Nome { get; set; } = "";
+    public short Piano { get; set; }
+    public string Interno { get; set; } = "";
+}
+
+/// <summary>Risultato di un conteggio incorporato, es. conferme:segnalazioni_conferme(count).</summary>
+public sealed class Conteggio
+{
+    public int Count { get; set; }
+}
+
+public sealed class Avviso
+{
+    public long Id { get; set; }
+    public string Titolo { get; set; } = "";
+    public string Testo { get; set; } = "";
+    public bool InEvidenza { get; set; }
+    public DateTimeOffset CreatoIl { get; set; }
+    public DateTimeOffset AggiornatoIl { get; set; }
+    public Autore? Autore { get; set; }
+    public List<Conteggio>? Letture { get; set; }
+
+    public int NumeroLetture => Letture?.FirstOrDefault()?.Count ?? 0;
+
+    public const string Colonne = "id,titolo,testo,in_evidenza,creato_il,aggiornato_il,autore:profili!avvisi_autore_id_fkey(nome,piano,interno)";
+}
+
+public sealed class Lettura
+{
+    public long AvvisoId { get; set; }
+    public Guid UtenteId { get; set; }
+    public DateTimeOffset LettoIl { get; set; }
+}
+
+public sealed class Impianto
+{
+    public long Id { get; set; }
+    public string Nome { get; set; } = "";
+    public string? Descrizione { get; set; }
+    public string Codice { get; set; } = "";
+    public bool Attivo { get; set; }
+}
+
+public sealed class Segnalazione
+{
+    public long Id { get; set; }
+    public string Titolo { get; set; } = "";
+    public string? Descrizione { get; set; }
+    public long? ImpiantoId { get; set; }
+    public string? Luogo { get; set; }
+    public StatoSegnalazione Stato { get; set; }
+    public Guid? AutoreId { get; set; }
+    public DateTimeOffset CreatoIl { get; set; }
+    public DateTimeOffset AggiornatoIl { get; set; }
+    public DateTimeOffset? RisoltaIl { get; set; }
+    public Autore? Autore { get; set; }
+    public Impianto? Impianto { get; set; }
+    public List<Conteggio>? Conferme { get; set; }
+    public List<Conteggio>? Foto { get; set; }
+
+    public int NumeroConferme => Conferme?.FirstOrDefault()?.Count ?? 0;
+    public int NumeroFoto => Foto?.FirstOrDefault()?.Count ?? 0;
+    public string DoveSi => Impianto?.Nome ?? (string.IsNullOrWhiteSpace(Luogo) ? "Luogo non indicato" : Luogo!);
+
+    public const string Colonne =
+        "id,titolo,descrizione,impianto_id,luogo,stato,autore_id,creato_il,aggiornato_il,risolta_il," +
+        "autore:profili!segnalazioni_autore_id_fkey(nome,piano,interno),impianto:impianti(id,nome,descrizione,codice,attivo)," +
+        "conferme:segnalazioni_conferme(count),foto:segnalazioni_foto(count)";
+}
+
+public sealed class FotoSegnalazione
+{
+    public long Id { get; set; }
+    public long SegnalazioneId { get; set; }
+    public string Percorso { get; set; } = "";
+    public Guid? CaricataDa { get; set; }
+}
+
+public sealed class AggiornamentoSegnalazione
+{
+    public long Id { get; set; }
+    public StatoSegnalazione Stato { get; set; }
+    public string? Nota { get; set; }
+    public DateTimeOffset CreatoIl { get; set; }
+    public Autore? Autore { get; set; }
+
+    public const string Colonne = "id,stato,nota,creato_il,autore:profili(nome,piano,interno)";
+}
