@@ -3,7 +3,7 @@
     <span class="avatar avatar-icona stato-@Stato"><Icona Nome="@(S.Stato == StatoSegnalazione.Risolta ? "spunta" : "attrezzi")" /></span>
     <span class="riga-corpo">
         <span class="riga-titolo">@S.Titolo</span>
-        <span class="riga-sotto">@S.DoveSi · @Formato.Quando(S.CreatoIl)</span>
+        <span class="riga-sotto">@S.DoveSi · @Quando</span>
     </span>
     <span class="riga-destra">
         <span class="pillola @Formato.ClasseStato(S.Stato)">@Formato.Stato(S.Stato)</span>
@@ -16,6 +16,17 @@
 
 @code {
     [Parameter, EditorRequired] public Segnalazione S { get; set; } = default!;
+
+    // Per le risolte conta quando è stata risolta, non quando è stata aperta.
+    private string Quando
+    {
+        get
+        {
+            if (S.Stato != StatoSegnalazione.Risolta || S.RisoltaIl is not { } r) return Formato.Quando(S.CreatoIl);
+            var q = Formato.Quando(r);
+            return char.IsDigit(q[0]) ? $"risolta il {q}" : $"risolta {q}";
+        }
+    }
 
     private string Stato => S.Stato switch
     {

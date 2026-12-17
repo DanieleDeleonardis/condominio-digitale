@@ -89,25 +89,43 @@
 
 <section class="scheda">
     <div class="scheda-testata">
-        <h2 class="titolo-sezione">Guasti aperti</h2>
-        <a class="scheda-link" href="segnalazioni">Tutti <Icona Nome="freccia" /></a>
+        <h2 class="titolo-sezione">Segnalazioni</h2>
+        <a class="scheda-link" href="segnalazioni">Tutte <Icona Nome="freccia" /></a>
     </div>
-    @if (SegnalazioniAperte is null)
+    @if (SegnalazioniAperte is null || RisolteDiRecente is null)
     {
         <p class="nota">Caricamento…</p>
     }
-    else if (SegnalazioniAperte.Count == 0)
+    else if (SegnalazioniAperte.Count == 0 && RisolteDiRecente.Count == 0)
     {
-        <p class="nota">Nessun guasto aperto. Tutto funziona!</p>
+        <p class="nota">Nessuna segnalazione aperta: tutto in ordine.</p>
     }
     else
     {
-        <div class="lista">
-            @foreach (var s in SegnalazioniAperte.Take(3))
-            {
-                <RigaSegnalazione S="s" />
-            }
-        </div>
+        @if (SegnalazioniAperte.Count > 0)
+        {
+            <p class="etichetta-gruppo">Aperte@(SegnalazioniAperte.Count > 3 ? $" · {SegnalazioniAperte.Count}" : "")</p>
+            <div class="lista">
+                @foreach (var s in SegnalazioniAperte.Take(3))
+                {
+                    <RigaSegnalazione S="s" />
+                }
+            </div>
+        }
+        else
+        {
+            <p class="nota">Nessuna segnalazione aperta: tutto in ordine.</p>
+        }
+        @if (RisolteDiRecente.Count > 0)
+        {
+            <p class="etichetta-gruppo">Risolte di recente</p>
+            <div class="lista">
+                @foreach (var s in RisolteDiRecente)
+                {
+                    <RigaSegnalazione S="s" />
+                }
+            </div>
+        }
     }
     <a class="btn btn-secondario btn-largo" href="segnalazioni/nuova" style="margin-top:.8rem">Segnala un problema</a>
 </section>
@@ -117,6 +135,7 @@
 
     private List<Avviso>? UltimiAvvisi;
     private List<Segnalazione>? SegnalazioniAperte;
+    private List<Segnalazione>? RisolteDiRecente;
     private HashSet<long> Letti = [];
     private int AvvisiNonLetti;
 
@@ -127,16 +146,22 @@
             var avvisi = Supabase.SelezionaAsync<Avviso>("avvisi?select=id,titolo,in_evidenza,creato_il&order=creato_il.desc&limit=50");
             var letture = Supabase.SelezionaAsync<Lettura>($"avvisi_letture?select=avviso_id&utente_id=eq.{Sessione.Utente!.Id}");
             var aperte = Supabase.SelezionaAsync<Segnalazione>($"segnalazioni?select={Segnalazione.Colonne}&stato=neq.risolta&order=creato_il.desc");
+            // Le risolte negli ultimi 7 giorni: mostrano ai vicini che le segnalazioni servono.
+            var dal = DateTimeOffset.UtcNow.AddDays(-7).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'");
+            var risolte = Supabase.SelezionaAsync<Segnalazione>(
+                $"segnalazioni?select={Segnalazione.Colonne}&stato=eq.risolta&risolta_il=gte.{dal}&order=risolta_il.desc&limit=3");
             var tutti = await avvisi;
             Letti = (await letture).Select(l => l.AvvisoId).ToHashSet();
             AvvisiNonLetti = tutti.Count(a => !Letti.Contains(a.Id));
             UltimiAvvisi = tutti.OrderByDescending(a => !Letti.Contains(a.Id)).ThenByDescending(a => a.CreatoIl).Take(3).ToList();
             SegnalazioniAperte = await aperte;
+            RisolteDiRecente = await risolte;
         }
         catch (ErroreSupabase)
         {
             UltimiAvvisi ??= [];
             SegnalazioniAperte ??= [];
+            RisolteDiRecente ??= [];
         }
     }
 
@@ -145,7 +170,7 @@
     private static readonly Azione[] Azioni =
     [
         new("Avvisi", "megafono", "avvisi", true),
-        new("Guasti", "attrezzi", "segnalazioni", true),
+        new("Segnalazioni", "attrezzi", "segnalazioni", true),
         new("Chat", "chat", "chat", false),
         new("Bacheca", "bacheca", "bacheca", false),
         new("Impianti", "griglia", "impianti", false),
