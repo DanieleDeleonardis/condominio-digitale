@@ -1,6 +1,7 @@
 @page "/"
 @inject Sessione Sessione
 @inject SupabaseClient Supabase
+@inject UltimiVisti UltimiVisti
 
 <PageTitle>Condominio Digitale</PageTitle>
 
@@ -20,13 +21,13 @@
     <nav class="azioni" aria-label="Sezioni">
         @foreach (var a in Azioni)
         {
-            var badge = a.Link switch { "avvisi" => AvvisiNonLetti, "segnalazioni" => SegnalazioniAperte?.Count ?? 0, _ => 0 };
+            var badge = a.Link switch { "avvisi" => AvvisiNonLetti, "segnalazioni" => SegnalazioniAperte?.Count ?? 0, "chat" => ChatNuovi, "bacheca" => BachecaNuovi, _ => 0 };
             <a class="azione @(a.Pronta ? "" : "azione-presto")" href="@a.Link">
                 <span class="azione-cerchio">
                     <Icona Nome="@a.Icona" />
                     @if (badge > 0)
                     {
-                        <span class="azione-puntino">@badge</span>
+                        <span class="azione-puntino">@Formato.Pallino(badge)</span>
                     }
                 </span>
                 <span>@a.Titolo</span>
@@ -39,7 +40,7 @@
                     <Icona Nome="chiave" />
                     @if (IscrizioniInAttesa > 0)
                     {
-                        <span class="azione-puntino" title="Iscrizioni da approvare">@IscrizioniInAttesa</span>
+                        <span class="azione-puntino" title="Iscrizioni da approvare">@Formato.Pallino(IscrizioniInAttesa)</span>
                     }
                 </span>
                 <span>Admin</span>
@@ -144,12 +145,13 @@
     private List<Segnalazione>? RisolteDiRecente;
     private HashSet<long> Letti = [];
     private int AvvisiNonLetti;
-    private int IscrizioniInAttesa;
+    private int IscrizioniInAttesa, ChatNuovi, BachecaNuovi;
 
     protected override async Task OnInitializedAsync()
     {
         // Solo per l'admin: le iscrizioni da approvare (pallino sul cerchio Admin).
         var riepilogo = Sessione.Admin ? CaricaRiepilogoAsync() : Task.CompletedTask;
+        var nuovi = CaricaNuoviAsync();
         try
         {
             var avvisi = Supabase.SelezionaAsync<Avviso>("avvisi?select=id,titolo,in_evidenza,creato_il&order=creato_il.desc&limit=50");
@@ -173,6 +175,23 @@
             RisolteDiRecente ??= [];
         }
         await riepilogo;
+        await nuovi;
+    }
+
+    // Messaggi e annunci dei vicini arrivati dopo l'ultima visita (ricordata su questo telefono).
+    private async Task CaricaNuoviAsync()
+    {
+        var io = Sessione.Utente!.Id;
+        try
+        {
+            var chat = await UltimiVisti.LeggiAsync("chat");
+            var bacheca = await UltimiVisti.LeggiAsync("bacheca");
+            var m = Supabase.SelezionaAsync<RigaRealtime>($"messaggi?select=id&id=gt.{chat}&autore_id=neq.{io}&limit=10");
+            var a = Supabase.SelezionaAsync<RigaRealtime>($"annunci?select=id&id=gt.{bacheca}&autore_id=neq.{io}&limit=10");
+            ChatNuovi = (await m).Count;
+            BachecaNuovi = (await a).Count;
+        }
+        catch (ErroreSupabase) { }
     }
 
     private async Task CaricaRiepilogoAsync()
@@ -187,8 +206,8 @@
     [
         new("Avvisi", "megafono", "avvisi", true),
         new("Segnalazioni", "attrezzi", "segnalazioni", true),
-        new("Chat", "chat", "chat", false),
-        new("Bacheca", "bacheca", "bacheca", false),
+        new("Chat", "chat", "chat", true),
+        new("Bacheca", "bacheca", "bacheca", true),
         new("Impianti", "griglia", "impianti", false),
     ];
 }

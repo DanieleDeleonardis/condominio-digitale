@@ -54,6 +54,6 @@ Quando pubblichi una nuova versione, in alto compare "Nuova versione pronta — 
 
 1. ✅ Base: iscrizione, approvazione, pannello inquilini
 2. ✅ Avvisi e segnalazioni (con foto)
-3. Chat e bacheca
+3. ✅ Chat (in tempo reale) e bacheca
 4. Storico impianti
 5. Notifiche push e test con 2-3 vicini

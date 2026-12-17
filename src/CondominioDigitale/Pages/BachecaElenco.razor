@@ -1,0 +1,72 @@
+@page "/bacheca"
+@inject SupabaseClient Supabase
+@inject UltimiVisti UltimiVisti
+@inject Toast Toast
+
+<PageTitle>Bacheca · Condominio Digitale</PageTitle>
+
+<div class="testata-pagina">
+    <h1 class="titolo-pagina">Bacheca</h1>
+    <a class="btn btn-primario btn-piccolo" href="bacheca/nuovo">+ Annuncio</a>
+</div>
+
+<div class="filtri" role="tablist" aria-label="Categorie">
+    <button class="scorciatoia @(Filtro is null ? "scorciatoia-scelta" : "")" role="tab" @onclick="() => Filtro = null">Tutti</button>
+    @foreach (var c in CategorieAnnuncio.Tutte)
+    {
+        <button class="scorciatoia @(Filtro == c.Valore ? "scorciatoia-scelta" : "")" role="tab" @onclick="() => Filtro = c.Valore">@c.Etichetta</button>
+    }
+</div>
+
+@if (Annunci is null)
+{
+    <Caricamento Testo="Carico la bacheca…" />
+}
+else if (Visibili.Count == 0)
+{
+    <section class="scheda vuoto">
+        <div class="attesa-icona"><Icona Nome="bacheca" /></div>
+        <h2 class="titolo-sezione">@(Filtro is null ? "La bacheca è vuota" : "Nessun annuncio in questa categoria")</h2>
+        <p>Regali, prestiti, piccoli aiuti tra vicini: pubblica il primo annuncio.</p>
+    </section>
+}
+else
+{
+    <section class="scheda">
+        <div class="lista">
+            @foreach (var a in Visibili)
+            {
+                var c = CategorieAnnuncio.Di(a.Categoria);
+                <a class="riga riga-toccabile riga-annuncio" href="bacheca/@a.Id">
+                    <span class="avatar avatar-icona"><Icona Nome="@c.Icona" /></span>
+                    <span class="riga-corpo">
+                        <span class="riga-titolo">@a.Titolo</span>
+                        @if (!string.IsNullOrWhiteSpace(a.Testo))
+                        {
+                            <span class="riga-anteprima">@a.Testo</span>
+                        }
+                        <span class="riga-sotto">@(a.Autore?.Nome ?? "Ex vicino") · @Formato.Quando(a.CreatoIl)</span>
+                    </span>
+                    <span class="riga-destra"><span class="pillola">@c.Etichetta</span></span>
+                </a>
+            }
+        </div>
+    </section>
+}
+
+@code {
+    private List<Annuncio>? Annunci;
+    private string? Filtro;
+
+    private List<Annuncio> Visibili => Annunci!.Where(a => Filtro is null || a.Categoria == Filtro).ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            Annunci = await Supabase.SelezionaAsync<Annuncio>($"annunci?select={Annuncio.Colonne}&order=creato_il.desc&limit=200");
+            if (Annunci.Count > 0) await UltimiVisti.SegnaAsync("bacheca", Annunci.Max(a => a.Id));
+        }
+        catch (ErroreSupabase e) { Toast.Errore(e.Message); Annunci = []; }
+    }
+}

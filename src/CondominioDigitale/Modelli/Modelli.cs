@@ -165,3 +165,56 @@ public sealed class AggiornamentoSegnalazione
 
     public const string Colonne = "id,stato,nota,creato_il,autore:profili(nome,piano,interno)";
 }
+
+// ---------------------------------------------------------------------
+// Fase 3: chat comune e bacheca
+// ---------------------------------------------------------------------
+
+public sealed class Messaggio
+{
+    // messaggi ha una sola relazione con profili: l'autore si incorpora senza indicare la chiave.
+    public const string Colonne = "id,autore_id,testo,creato_il,autore:profili(nome,piano,interno)";
+
+    public long Id { get; set; }
+    public Guid? AutoreId { get; set; }
+    public string Testo { get; set; } = "";
+    public DateTimeOffset CreatoIl { get; set; }
+    public Autore? Autore { get; set; }
+}
+
+/// <summary>Riga minima ricevuta dal realtime (serve solo l'id).</summary>
+public sealed class RigaRealtime
+{
+    public long Id { get; set; }
+}
+
+public sealed class Annuncio
+{
+    public const string Colonne = "id,autore_id,categoria,titolo,testo,creato_il,aggiornato_il,autore:profili(nome,piano,interno)";
+
+    public long Id { get; set; }
+    public Guid? AutoreId { get; set; }
+    public string Categoria { get; set; } = "altro";
+    public string Titolo { get; set; } = "";
+    public string? Testo { get; set; }
+    public DateTimeOffset CreatoIl { get; set; }
+    public DateTimeOffset AggiornatoIl { get; set; }
+    public Autore? Autore { get; set; }
+}
+
+/// <summary>Le categorie della bacheca (devono coincidere con il check in schema.sql).</summary>
+public static class CategorieAnnuncio
+{
+    public sealed record Categoria(string Valore, string Etichetta, string Icona, string Suggerimento);
+
+    public static readonly Categoria[] Tutte =
+    [
+        new("regalo", "Regalo", "regalo", "es. Regalo seggiolino auto per bambini"),
+        new("cerco", "Cerco", "lente", "es. Cerco qualcuno che annaffi le piante ad agosto"),
+        new("offro", "Offro", "etichetta", "es. Offro ripetizioni di matematica"),
+        new("prestito", "Presto", "scambio", "es. Presto trapano e scala"),
+        new("altro", "Altro", "bacheca", "es. Ho trovato un mazzo di chiavi in cortile"),
+    ];
+
+    public static Categoria Di(string valore) => Tutte.FirstOrDefault(c => c.Valore == valore) ?? Tutte[^1];
+}

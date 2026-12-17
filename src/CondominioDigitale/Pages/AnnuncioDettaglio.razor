@@ -1,0 +1,103 @@
+@page "/bacheca/{Id:long}"
+@inject SupabaseClient Supabase
+@inject Sessione Sessione
+@inject Toast Toast
+@inject NavigationManager Nav
+
+<PageTitle>Annuncio · Condominio Digitale</PageTitle>
+
+<a class="link-indietro" href="bacheca"><Icona Nome="indietro" /> Bacheca</a>
+
+@if (A is null)
+{
+    @if (NonTrovato)
+    {
+        <section class="scheda vuoto"><p>Questo annuncio non c'è più: forse l'autore l'ha tolto.</p></section>
+    }
+    else
+    {
+        <Caricamento Testo="Apro l'annuncio…" />
+    }
+}
+else
+{
+    var c = CategorieAnnuncio.Di(A.Categoria);
+    <article class="scheda">
+        <span class="pillola"><Icona Nome="@c.Icona" /> @c.Etichetta</span>
+        <h1 class="titolo-pagina" style="margin-top:.6rem">@A.Titolo</h1>
+        <div class="meta">
+            <span>@Formato.QuandoCompleto(A.CreatoIl)</span>
+            @if (A.AggiornatoIl - A.CreatoIl > TimeSpan.FromMinutes(1))
+            {
+                <span>· modificato @Formato.Quando(A.AggiornatoIl)</span>
+            }
+        </div>
+        @if (!string.IsNullOrWhiteSpace(A.Testo))
+        {
+            <p class="testo-avviso">@A.Testo</p>
+        }
+    </article>
+
+    <section class="scheda">
+        <div class="riga">
+            <span class="avatar">@Formato.Iniziali(A.Autore?.Nome ?? "?")</span>
+            <span class="riga-corpo">
+                <span class="riga-titolo">@(A.Autore?.Nome ?? "Ex vicino")</span>
+                @if (A.Autore is { } au)
+                {
+                    <span class="riga-sotto">@Formato.Piano(au.Piano) · Interno @au.Interno</span>
+                }
+            </span>
+        </div>
+        @if (!Mio && A.Autore is not null)
+        {
+            <p class="nota" style="margin:.8rem 0 0">Ti interessa? Scrivi in chat o passa all'interno @A.Autore.Interno.</p>
+        }
+    </section>
+
+    @if (Mio || Sessione.Admin)
+    {
+        <div class="riga-azioni">
+            @if (Mio)
+            {
+                <a class="btn btn-secondario" href="bacheca/@A.Id/modifica"><Icona Nome="matita" /> Modifica</a>
+            }
+            <button class="btn btn-pericolo-testo" @onclick="() => ChiediConferma = true"><Icona Nome="cestino" /> @(Mio ? "Togli annuncio" : "Elimina")</button>
+        </div>
+    }
+
+    <Conferma @bind-Aperto="ChiediConferma" Titolo="Togliere l'annuncio dalla bacheca?" TestoConferma="Togli" Pericolosa="true" AllaConferma="Elimina">
+        <p>«@A.Titolo» non sarà più visibile ai vicini.</p>
+    </Conferma>
+}
+
+@code {
+    [Parameter] public long Id { get; set; }
+
+    private Annuncio? A;
+    private bool NonTrovato, ChiediConferma;
+
+    private bool Mio => A?.AutoreId == Sessione.Utente?.Id;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        try
+        {
+            A = await Supabase.SelezionaUnoAsync<Annuncio>($"annunci?select={Annuncio.Colonne}&id=eq.{Id}");
+            NonTrovato = A is null;
+        }
+        catch (ErroreSupabase e) { Toast.Errore(e.Message); NonTrovato = true; }
+    }
+
+    private async Task Elimina()
+    {
+        try
+        {
+            var n = await Supabase.EliminaAsync($"annunci?id=eq.{Id}");
+            if (n == 0) { Toast.Errore("Non puoi togliere questo annuncio."); return; }
+            Toast.Ok("Annuncio tolto dalla bacheca.");
+            Nav.NavigateTo("bacheca", replace: true);
+        }
+        catch (ErroreSupabase e) { Toast.Errore(e.Message); }
+    }
+}

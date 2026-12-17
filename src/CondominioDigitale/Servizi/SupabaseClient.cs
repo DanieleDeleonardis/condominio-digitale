@@ -113,6 +113,11 @@ public sealed class SupabaseClient(HttpClient http, SupabaseOpzioni opzioni, IJS
         }
     }
 
+    // Per il realtime (WebSocket): indirizzo del progetto, chiave pubblica e token dell'utente.
+    public string UrlProgetto => Base;
+    public string ChiavePubblica => opzioni.ChiavePubblica;
+    public Task<string?> TokenAsync() => TokenValidoAsync();
+
     /// <summary>Access token valido, rinnovato se sta per scadere.</summary>
     private async Task<string?> TokenValidoAsync()
     {

@@ -87,4 +87,23 @@ public static class Formato
             _ => $"{Mesi[d.ToLocalTime().Month - 1][..1].ToUpperInvariant()}{Mesi[d.ToLocalTime().Month - 1][1..]} {d.ToLocalTime().Year}",
         };
     }
+
+    /// <summary>"Oggi", "Ieri", "3 dicembre" (con l'anno se non è quello corrente): separatori della chat.</summary>
+    public static string Giorno(DateTimeOffset d)
+    {
+        var l = d.ToLocalTime();
+        var oggi = DateTimeOffset.Now.Date;
+        if (l.Date == oggi) return "Oggi";
+        if (l.Date == oggi.AddDays(-1)) return "Ieri";
+        return l.Year == oggi.Year ? $"{l.Day} {Mesi[l.Month - 1]}" : Data(d);
+    }
+
+    public static string Ora(DateTimeOffset d)
+    {
+        var l = d.ToLocalTime();
+        return $"{l.Hour:00}:{l.Minute:00}";
+    }
+
+    /// <summary>Numero per i pallini: oltre 9 diventa "9+".</summary>
+    public static string Pallino(int n) => n > 9 ? "9+" : n.ToString();
 }

@@ -1,0 +1,94 @@
+@page "/bacheca/nuovo"
+@page "/bacheca/{Id:long}/modifica"
+@inject SupabaseClient Supabase
+@inject Sessione Sessione
+@inject Toast Toast
+@inject NavigationManager Nav
+
+<PageTitle>@(Id is null ? "Nuovo annuncio" : "Modifica annuncio") · Condominio Digitale</PageTitle>
+
+<a class="link-indietro" href="@(Id is null ? "bacheca" : $"bacheca/{Id}")"><Icona Nome="indietro" /> @(Id is null ? "Nuovo annuncio" : "Modifica annuncio")</a>
+
+@if (Pronto)
+{
+    <section class="scheda">
+        <form class="modulo" @onsubmit="Salva">
+            <div class="campo">
+                <span>Categoria</span>
+                <div class="scorciatoie">
+                    @foreach (var c in CategorieAnnuncio.Tutte)
+                    {
+                        <button type="button" class="scorciatoia @(Categoria == c.Valore ? "scorciatoia-scelta" : "")" @onclick="() => Categoria = c.Valore">@c.Etichetta</button>
+                    }
+                </div>
+            </div>
+            <label class="campo">
+                <span>Titolo</span>
+                <input @bind="Titolo" maxlength="120" placeholder="@CategorieAnnuncio.Di(Categoria).Suggerimento" required />
+            </label>
+            <label class="campo">
+                <span>Dettagli <small>(facoltativi)</small></span>
+                <textarea @bind="Testo" maxlength="2000" rows="5" placeholder="Condizioni, orari, come contattarti…"></textarea>
+            </label>
+            <p class="nota">Visibile a tutti i vicini approvati. Non scrivere dati personali di altre persone.</p>
+            @if (Errore is not null)
+            {
+                <p class="nota nota-errore" role="alert">@Errore</p>
+            }
+            <button type="submit" class="btn btn-primario btn-largo" disabled="@InCorso">
+                @(InCorso ? "Salvataggio…" : Id is null ? "Pubblica annuncio" : "Salva modifiche")
+            </button>
+        </form>
+    </section>
+}
+else
+{
+    <Caricamento />
+}
+
+@code {
+    [Parameter] public long? Id { get; set; }
+
+    private string Categoria = "regalo", Titolo = "", Testo = "";
+    private bool InCorso, Pronto;
+    private string? Errore;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Id is null) { Pronto = true; return; }
+        try
+        {
+            var a = await Supabase.SelezionaUnoAsync<Annuncio>($"annunci?select={Annuncio.Colonne}&id=eq.{Id}");
+            if (a is null || a.AutoreId != Sessione.Utente?.Id) { Nav.NavigateTo("bacheca", replace: true); return; }
+            Categoria = a.Categoria; Titolo = a.Titolo; Testo = a.Testo ?? "";
+            Pronto = true;
+        }
+        catch (ErroreSupabase e) { Toast.Errore(e.Message); }
+    }
+
+    private async Task Salva()
+    {
+        Errore = Titolo.Trim().Length < 3 ? "Il titolo deve avere almeno 3 caratteri." : null;
+        if (Errore is not null) return;
+
+        InCorso = true;
+        try
+        {
+            var dati = new { categoria = Categoria, titolo = Titolo.Trim(), testo = string.IsNullOrWhiteSpace(Testo) ? null : Testo.Trim() };
+            if (Id is null)
+            {
+                var nuovo = (await Supabase.InserisciAsync<Annuncio>("annunci", dati)).First();
+                Toast.Ok("Annuncio pubblicato.");
+                Nav.NavigateTo($"bacheca/{nuovo.Id}", replace: true);
+            }
+            else
+            {
+                await Supabase.AggiornaAsync($"annunci?id=eq.{Id}", dati);
+                Toast.Ok("Annuncio aggiornato.");
+                Nav.NavigateTo($"bacheca/{Id}", replace: true);
+            }
+        }
+        catch (ErroreSupabase e) { Errore = e.Message; }
+        finally { InCorso = false; }
+    }
+}

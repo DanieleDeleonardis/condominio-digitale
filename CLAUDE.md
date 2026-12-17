@@ -34,7 +34,7 @@ Analisi completa: https://claude.ai/artifact/L6gUHP8dfrrEAYcFz7qQNv
 
 1. ✅ Base, iscrizione, approvazione, pannello inquilini
 2. ✅ Avvisi e segnalazioni (con foto)
-3. Chat e bacheca
+3. ✅ Chat (in tempo reale) e bacheca
 4. Storico impianti (pagina Impianti, interventi) — il QR di invito è già fatto
 5. Notifiche push e test con 2-3 vicini
 
@@ -47,6 +47,8 @@ src/CondominioDigitale/
   Servizi/SupabaseClient.cs   client minimo su HttpClient: Auth (/auth/v1) e REST (/rest/v1, RPC)
   Servizi/Sessione.cs         utente collegato + profilo; gestisce i link email (#access_token=…)
   Servizi/ErroreSupabase.cs   traduce gli errori in italiano
+  Servizi/UltimiVisti.cs      ultimo messaggio/annuncio visto (localStorage) per i pallini "nuovi" in Home
+  wwwroot/js/realtime.js      client minimo Supabase Realtime (Phoenix su WebSocket) + aiuti di scorrimento
   Modelli/Modelli.cs          classi C# delle tabelle (snake_case via Servizi/Json.cs)
   Layout/MainLayout.razor     pagine riservate: guardia accesso/approvazione, barra schede in basso
   Layout/PubblicoLayout.razor accesso, iscrizione, recupero password, privacy
@@ -76,5 +78,12 @@ src/CondominioDigitale/
   `segnalazioni.stato`): è anche la cronologia mostrata agli inquilini.
 - Le query nuove vanno provate contro un vero PostgREST (nel container: PostgreSQL + stub di `auth`/`storage` +
   binario `postgrest`), non solo con dati simulati.
+- **Realtime (chat):** `wwwroot/js/realtime.js` apre il WebSocket `/realtime/v1/websocket` con la chiave pubblica e
+  si iscrive a `postgres_changes` passando il token dell'utente (il server applica le RLS). Su un INSERT la pagina
+  ricarica i messaggi con `id > ultimo` (così ha anche l'autore incorporato); su un DELETE toglie l'id.
+  Se il realtime non è collegato, la chat si aggiorna ogni 20 secondi. Il token viene rinnovato e ripassato al canale.
+  Una tabella nuova da ascoltare va aggiunta alla pubblicazione `supabase_realtime` in `schema.sql`.
+- `messaggi` e `annunci` hanno una sola relazione con `profili`: l'autore si incorpora con `autore:profili(nome,piano,interno)`.
+  Un autore disattivato non è leggibile (RLS su profili): mostrare "Ex vicino".
 - GitHub Pages: in `index.html` la base resta `<base href="/" />`; il workflow la sostituisce con `/<nome-repo>/`
   e ricalcola l'impronta di `index.html` in `service-worker-assets.js`. Se cambi il tag `<base>`, aggiorna anche il workflow.

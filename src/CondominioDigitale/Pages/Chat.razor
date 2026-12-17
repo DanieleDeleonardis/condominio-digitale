@@ -1,0 +1,290 @@
+@page "/chat"
+@implements IAsyncDisposable
+@inject SupabaseClient Supabase
+@inject Sessione Sessione
+@inject UltimiVisti UltimiVisti
+@inject Toast Toast
+@inject IJSRuntime JS
+
+<PageTitle>Chat · Condominio Digitale</PageTitle>
+
+<div class="testata-pagina chat-testata">
+    <h1 class="titolo-pagina">Chat del palazzo</h1>
+    <span class="stato-diretta @(InDiretta ? "stato-diretta-on" : "")" title="@(InDiretta ? "I messaggi arrivano in tempo reale" : "Aggiornamento ogni 20 secondi")">
+        <i></i>@(InDiretta ? "In diretta" : "Collegamento…")
+    </span>
+</div>
+
+@if (Messaggi is null)
+{
+    <Caricamento Testo="Apro la chat…" />
+}
+else
+{
+    <div class="chat">
+        @if (CiSonoPrecedenti)
+        {
+            <button class="btn btn-testo btn-piccolo chat-precedenti" disabled="@CaricoPrecedenti" @onclick="CaricaPrecedenti">
+                @(CaricoPrecedenti ? "Carico…" : "Messaggi precedenti")
+            </button>
+        }
+
+        @if (Messaggi.Count == 0)
+        {
+            <section class="scheda vuoto">
+                <div class="attesa-icona"><Icona Nome="chat" /></div>
+                <h2 class="titolo-sezione">Ancora nessun messaggio</h2>
+                <p>Scrivi il primo! La chat è visibile a tutti i vicini approvati.</p>
+            </section>
+        }
+
+        @for (var i = 0; i < Messaggi.Count; i++)
+        {
+            var m = Messaggi[i];
+            var prec = i > 0 ? Messaggi[i - 1] : null;
+            var nuovoGiorno = prec is null || prec.CreatoIl.ToLocalTime().Date != m.CreatoIl.ToLocalTime().Date;
+            var stessoAutore = !nuovoGiorno && prec!.AutoreId == m.AutoreId && m.CreatoIl - prec.CreatoIl < TimeSpan.FromMinutes(5);
+            var mio = m.AutoreId == Sessione.Utente?.Id;
+
+            @if (nuovoGiorno)
+            {
+                <p class="chat-giorno"><span>@Formato.Giorno(m.CreatoIl)</span></p>
+            }
+            <div class="msg @(mio ? "msg-mio" : "") @(stessoAutore ? "msg-segue" : "")" @key="m.Id">
+                @if (!mio)
+                {
+                    <span class="avatar avatar-piccolo msg-avatar @(stessoAutore ? "msg-avatar-nascosto" : "")">@Formato.Iniziali(m.Autore?.Nome ?? "?")</span>
+                }
+                <div class="msg-fumetto @(PuoEliminare(m) ? "msg-toccabile" : "")" @onclick="() => { if (PuoEliminare(m)) DaEliminare = m; }">
+                    @if (!mio && !stessoAutore)
+                    {
+                        <span class="msg-autore">@(m.Autore is { } a ? $"{a.Nome} · int. {a.Interno}" : "Ex vicino")</span>
+                    }
+                    <span class="msg-testo">@m.Testo</span>
+                    <span class="msg-ora">@Formato.Ora(m.CreatoIl)</span>
+                </div>
+            </div>
+        }
+    </div>
+
+    <form class="chat-scrivi" @onsubmit="Invia">
+        <textarea @bind="Testo" @bind:event="oninput" maxlength="2000" rows="1" placeholder="Scrivi ai vicini…"
+                  aria-label="Messaggio"></textarea>
+        <button type="submit" class="chat-invia" disabled="@(InCorso || string.IsNullOrWhiteSpace(Testo))" aria-label="Invia">
+            <Icona Nome="invia" />
+        </button>
+    </form>
+    <div class="chat-spazio"></div>
+
+    <Conferma Aperto="DaEliminare is not null" ApertoChanged="v => { if (!v) DaEliminare = null; }"
+              Titolo="Eliminare il messaggio?" TestoConferma="Elimina" Pericolosa="true" AllaConferma="Elimina">
+        <p>«@Anteprima(DaEliminare?.Testo)»</p>
+        @if (DaEliminare is not null && DaEliminare.AutoreId != Sessione.Utente?.Id)
+        {
+            <p class="nota">Come amministratore puoi eliminare i messaggi di tutti.</p>
+        }
+    </Conferma>
+}
+
+@code {
+    private const int Blocco = 60;
+
+    private List<Messaggio>? Messaggi;
+    private bool CiSonoPrecedenti, CaricoPrecedenti, InCorso, InDiretta;
+    private string Testo = "";
+    private Messaggio? DaEliminare;
+
+    private DotNetObjectReference<Chat>? rif;
+    private IJSObjectReference? canale;
+    private PeriodicTimer? timer;
+    private readonly CancellationTokenSource fine = new();
+    private readonly SemaphoreSlim inCarico = new(1, 1);
+    private bool scorriInFondo;
+
+    private bool PuoEliminare(Messaggio m) => m.AutoreId == Sessione.Utente?.Id || Sessione.Admin;
+
+    private static string Anteprima(string? t) =>
+        t is null ? "" : t.Length > 80 ? t[..80] + "…" : t;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var ultimi = await Supabase.SelezionaAsync<Messaggio>($"messaggi?select={Messaggio.Colonne}&order=id.desc&limit={Blocco}");
+            CiSonoPrecedenti = ultimi.Count == Blocco;
+            ultimi.Reverse();
+            Messaggi = ultimi;
+            scorriInFondo = true;
+            await SegnaVistiAsync();
+        }
+        catch (ErroreSupabase e)
+        {
+            Toast.Errore(e.Message);
+            Messaggi = [];
+        }
+        _ = AggiornaPeriodicamenteAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool primaVolta)
+    {
+        if (Messaggi is not null && canale is null && rif is null && !fine.IsCancellationRequested)
+        {
+            rif = DotNetObjectReference.Create(this);
+            try
+            {
+                var token = await Supabase.TokenAsync();
+                canale = await JS.InvokeAsync<IJSObjectReference>("cdRealtime.crea",
+                    Supabase.UrlProgetto, Supabase.ChiavePubblica, token, "messaggi", rif);
+            }
+            catch (Exception e) when (e is JSException or ErroreSupabase)
+            {
+                // Senza realtime la chat si aggiorna comunque ogni 20 secondi.
+            }
+        }
+        if (scorriInFondo)
+        {
+            scorriInFondo = false;
+            await JS.InvokeVoidAsync("cdPagina.vaiInFondo");
+        }
+    }
+
+    // ---- Realtime ----------------------------------------------------
+
+    [JSInvokable]
+    public async Task ModificaRealtime(string tipo, string riga)
+    {
+        if (tipo == "DELETE")
+        {
+            var id = System.Text.Json.JsonSerializer.Deserialize<RigaRealtime>(riga, Json.Opzioni)?.Id ?? 0;
+            if (Messaggi?.RemoveAll(m => m.Id == id) > 0) StateHasChanged();
+        }
+        else if (tipo == "INSERT")
+        {
+            await CaricaNuoviAsync();
+        }
+    }
+
+    [JSInvokable]
+    public Task StatoRealtime(bool connesso)
+    {
+        InDiretta = connesso;
+        StateHasChanged();
+        // Appena tornati in diretta recupera quello che è arrivato nel frattempo.
+        return connesso ? CaricaNuoviAsync() : Task.CompletedTask;
+    }
+
+    private async Task AggiornaPeriodicamenteAsync()
+    {
+        timer = new PeriodicTimer(TimeSpan.FromSeconds(20));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(fine.Token))
+            {
+                try
+                {
+                    // Il token scade dopo un'ora: lo rinnova e lo passa al canale realtime.
+                    var token = await Supabase.TokenAsync();
+                    if (canale is not null && token is not null) await canale.InvokeVoidAsync("aggiornaToken", token);
+                    if (!InDiretta) await InvokeAsync(CaricaNuoviAsync);
+                }
+                catch (Exception e) when (e is JSException or ErroreSupabase or JSDisconnectedException) { }
+            }
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    // ---- Caricamento -------------------------------------------------
+
+    private async Task CaricaNuoviAsync()
+    {
+        if (Messaggi is null || !await inCarico.WaitAsync(0)) return;
+        try
+        {
+            var ultimo = Messaggi.Count > 0 ? Messaggi[^1].Id : 0;
+            var nuovi = await Supabase.SelezionaAsync<Messaggio>(
+                $"messaggi?select={Messaggio.Colonne}&id=gt.{ultimo}&order=id.asc&limit=100");
+            nuovi.RemoveAll(n => Messaggi.Any(m => m.Id == n.Id));
+            if (nuovi.Count == 0) return;
+
+            var eraInFondo = await JS.InvokeAsync<bool>("cdPagina.inFondo");
+            Messaggi.AddRange(nuovi);
+            scorriInFondo = eraInFondo || nuovi.Any(n => n.AutoreId == Sessione.Utente?.Id);
+            await SegnaVistiAsync();
+            StateHasChanged();
+        }
+        catch (ErroreSupabase) { }
+        finally { inCarico.Release(); }
+    }
+
+    private async Task CaricaPrecedenti()
+    {
+        if (Messaggi is not { Count: > 0 }) return;
+        CaricoPrecedenti = true;
+        try
+        {
+            var vecchi = await Supabase.SelezionaAsync<Messaggio>(
+                $"messaggi?select={Messaggio.Colonne}&id=lt.{Messaggi[0].Id}&order=id.desc&limit={Blocco}");
+            CiSonoPrecedenti = vecchi.Count == Blocco;
+            vecchi.Reverse();
+            var altezza = await JS.InvokeAsync<double>("cdPagina.altezza");
+            Messaggi.InsertRange(0, vecchi);
+            CaricoPrecedenti = false;
+            StateHasChanged();
+            await Task.Yield();
+            await JS.InvokeVoidAsync("cdPagina.mantieni", altezza);
+        }
+        catch (ErroreSupabase e) { Toast.Errore(e.Message); }
+        finally { CaricoPrecedenti = false; }
+    }
+
+    private Task SegnaVistiAsync() =>
+        Messaggi is { Count: > 0 } ? UltimiVisti.SegnaAsync("chat", Messaggi[^1].Id) : Task.CompletedTask;
+
+    // ---- Azioni ------------------------------------------------------
+
+    private async Task Invia()
+    {
+        var testo = Testo.Trim();
+        if (testo.Length == 0 || InCorso) return;
+        InCorso = true;
+        try
+        {
+            await Supabase.InserisciAsync("messaggi", new { testo });
+            Testo = "";
+            await CaricaNuoviAsync();
+            scorriInFondo = true;
+        }
+        catch (ErroreSupabase e) { Toast.Errore(e.Message); }
+        finally { InCorso = false; }
+    }
+
+    private async Task Elimina()
+    {
+        if (DaEliminare is not { } m) return;
+        DaEliminare = null;
+        try
+        {
+            var n = await Supabase.EliminaAsync($"messaggi?id=eq.{m.Id}");
+            if (n == 0) { Toast.Errore("Non puoi eliminare questo messaggio."); return; }
+            Messaggi?.RemoveAll(x => x.Id == m.Id);
+            Toast.Ok("Messaggio eliminato.");
+        }
+        catch (ErroreSupabase e) { Toast.Errore(e.Message); }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        fine.Cancel();
+        timer?.Dispose();
+        if (canale is not null)
+        {
+            try
+            {
+                await canale.InvokeVoidAsync("chiudi");
+                await canale.DisposeAsync();
+            }
+            catch (JSDisconnectedException) { }
+        }
+        rif?.Dispose();
+    }
+}
