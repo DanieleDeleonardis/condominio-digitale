@@ -45,12 +45,15 @@ Tutto si configura dal telefono, con il browser.
 - **Android (Chrome):** menu ⋮ → *Installa app* / *Aggiungi a schermata Home*.
 - **iPhone (Safari):** pulsante Condividi → *Aggiungi alla schermata Home*.
 
+Per invitare i vicini: **Admin → Invita i vicini** mostra il QR code dell'app con le istruzioni.
+Tocca *Stampa* e appendi il foglio nell'androne, oppure *Condividi link* per mandarlo su WhatsApp.
+
 Quando pubblichi una nuova versione, in alto compare "Nuova versione pronta — Aggiorna".
 
 ## Fasi
 
 1. ✅ Base: iscrizione, approvazione, pannello inquilini
-2. Avvisi e segnalazioni
+2. ✅ Avvisi e segnalazioni (con foto)
 3. Chat e bacheca
-4. QR code e storico impianti
+4. Storico impianti
 5. Notifiche push e test con 2-3 vicini

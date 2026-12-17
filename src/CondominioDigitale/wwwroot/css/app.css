@@ -14,7 +14,7 @@
 :root {
     --sfondo: #f4f6f5;
     --superficie: #ffffff;
-    --tenue: #eef2f1;          /* campi, segmenti, pulsante QR */
+    --tenue: #eef2f1;          /* campi, segmenti */
     --salvia: #dde8e6;         /* fondi decorativi */
     --linea: #e7ebea;
 
@@ -185,18 +185,18 @@ h1:focus { outline: none; }
 .scheda-nav .icona { width: 23px; height: 23px; }
 .scheda-nav.active { color: var(--verde); font-weight: 600; }
 
-.scheda-nav-qr { flex: none; width: 76px; }
-.scheda-nav-qr .qr-tasto {
+.scheda-nav-centro { flex: none; width: 76px; }
+.scheda-nav-centro .centro-tasto {
     display: grid;
     place-items: center;
     width: 52px;
     height: 52px;
     border-radius: 16px;
-    background: var(--tenue);
-    color: var(--testo);
+    background: var(--verde);
+    color: #fff;
 }
-.scheda-nav-qr .icona { width: 26px; height: 26px; }
-.scheda-nav-qr.active .qr-tasto { background: var(--menta); color: var(--verde); }
+.scheda-nav-centro .icona { width: 26px; height: 26px; stroke-width: 2.2; }
+.scheda-nav-centro.active .centro-tasto { background: var(--verde-scuro); }
 
 /* ---------- Icone e avatar ---------- */
 
@@ -963,4 +963,42 @@ h1:focus { outline: none; }
 
 @media (min-width: 700px) {
     .barra-schede { left: 50%; right: auto; width: 640px; transform: translateX(-50%); border: 1px solid var(--linea); border-bottom: 0; border-radius: 20px 20px 0 0; }
+}
+
+/* ---------- Invito con QR code (admin) ---------- */
+
+.invito { text-align: center; padding: 1.6rem 1.2rem; }
+.invito-marchio { display: inline-flex; align-items: center; gap: .55rem; font-weight: 700; font-size: 1.05rem; }
+.invito-marchio .marchio-logo { width: 32px; height: 32px; }
+.invito h1 { font-size: 1.45rem; font-weight: 700; color: var(--testo); margin: 1rem 0 .3rem; letter-spacing: -.01em; }
+.invito-sotto { color: var(--testo-2); margin: 0 0 1.2rem; }
+.invito-qr { width: min(260px, 72vw); height: auto; display: block; margin: 0 auto; }
+.invito-link { font-size: .82rem; color: var(--testo-2); word-break: break-all; margin: .8rem 0 1.2rem; }
+.invito-passi { list-style: none; counter-reset: passo; margin: 0 auto; padding: 0; max-width: 22rem; text-align: left; }
+.invito-passi li { counter-increment: passo; display: flex; gap: .75rem; align-items: flex-start; padding: .45rem 0; }
+.invito-passi li::before {
+    content: counter(passo);
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: var(--menta);
+    color: var(--menta-testo);
+    font-weight: 700;
+    font-size: .8rem;
+}
+.invito-nota { font-size: .8rem; color: var(--testo-3); margin: 1.2rem 0 0; }
+
+@media print {
+    @page { margin: 14mm; }
+    body { background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .testata, .barra-schede, .link-indietro, .solo-schermo, .toasts, #aggiornamento { display: none !important; }
+    .contenuto { padding: 0 !important; max-width: none; }
+    .invito { border: 0; padding: 0; }
+    .invito h1 { font-size: 26pt; }
+    .invito-sotto, .invito-passi { font-size: 14pt; }
+    .invito-qr { width: 95mm; }
+    .invito-passi { max-width: 120mm; }
 }

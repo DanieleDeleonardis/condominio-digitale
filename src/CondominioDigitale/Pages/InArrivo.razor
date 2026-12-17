@@ -1,7 +1,6 @@
 @page "/chat"
 @page "/bacheca"
 @page "/impianti"
-@page "/scansiona"
 @inject NavigationManager Nav
 
 @* Segnaposto per le sezioni delle prossime fasi. *@
@@ -26,8 +25,7 @@
         ["segnalazioni"] = new("Segnalazioni", "attrezzi", "Guasti e problemi con foto, seguiti passo per passo fino alla soluzione.", 2),
         ["chat"] = new("Chat", "chat", "La chat comune del palazzo, in tempo reale.", 3),
         ["bacheca"] = new("Bacheca", "bacheca", "Annunci tra vicini: regalo, cerco, offro, presto.", 3),
-        ["impianti"] = new("Impianti", "griglia", "Ascensore, cancello, garage: lo storico degli interventi di ogni impianto.", 4),
-        ["scansiona"] = new("Scansiona QR", "qr", "Inquadra il QR code su un impianto per aprire subito una segnalazione con il luogo già compilato.", 4),
+        ["impianti"] = new("Impianti", "griglia", "Ascensore, cancello, garage: quante volte si sono guastati, chi è intervenuto e quando.", 4),
     };
 
     private Sezione S => Sezioni.GetValueOrDefault(Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0].Trim('/'))

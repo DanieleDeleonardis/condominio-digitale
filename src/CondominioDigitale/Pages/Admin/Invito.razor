@@ -1,0 +1,69 @@
+@page "/admin/invito"
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+@inject Toast Toast
+
+<PageTitle>Invita i vicini · Condominio Digitale</PageTitle>
+
+<SoloAdmin>
+    <a class="link-indietro" href="admin"><Icona Nome="indietro" /> Invita i vicini</a>
+
+    <p class="nota solo-schermo">Stampa questo foglio e appendilo nell'androne o vicino alle cassette della posta.
+        Chi inquadra il QR code arriva all'app: i nuovi vicini si iscrivono, chi ha già un account entra.</p>
+
+    <section class="scheda invito">
+        <span class="invito-marchio"><Logo Classe="marchio-logo" /> Condominio Digitale</span>
+        <h1>L'app del nostro palazzo</h1>
+        <p class="invito-sotto">Avvisi, segnalazioni di guasti e chat tra vicini, tutto sul telefono.</p>
+
+        <Qr Testo="@Indirizzo" Classe="invito-qr" Descrizione="QR code per aprire l'app del condominio" />
+        <p class="invito-link">@Indirizzo</p>
+
+        <ol class="invito-passi">
+            <li>Inquadra il QR code con la fotocamera del telefono.</li>
+            <li>Tocca "Iscriviti" e inserisci nome, email, piano e interno.</li>
+            <li>Conferma l'email: l'amministratore approva l'iscrizione e puoi entrare.</li>
+            <li>Aggiungi l'app alla schermata Home per ritrovarla subito.</li>
+        </ol>
+        <p class="invito-nota">App privata riservata ai residenti del condominio.</p>
+    </section>
+
+    <div class="riga-azioni solo-schermo">
+        <button class="btn btn-primario" @onclick="Stampa"><Icona Nome="stampa" /> Stampa</button>
+        <button class="btn btn-secondario" @onclick="Condividi"><Icona Nome="condividi" /> Condividi link</button>
+    </div>
+</SoloAdmin>
+
+@code {
+    // Indirizzo pubblico dell'app (su GitHub Pages include il nome del repository).
+    private string Indirizzo => Nav.BaseUri;
+
+    private async Task Stampa() => await JS.InvokeVoidAsync("print");
+
+    private async Task Condividi()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.share", new { title = "Condominio Digitale", text = "L'app del nostro palazzo:", url = Indirizzo });
+            return;
+        }
+        catch (JSException e) when (e.Message.Contains("Abort"))
+        {
+            return; // condivisione annullata dall'utente
+        }
+        catch (JSException)
+        {
+            // navigator.share non disponibile (es. computer): si copia il link
+        }
+
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", Indirizzo);
+            Toast.Ok("Link copiato.");
+        }
+        catch (JSException)
+        {
+            Toast.Errore("Non riesco a copiare il link: copialo dal testo sotto il QR code.");
+        }
+    }
+}

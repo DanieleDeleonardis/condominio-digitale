@@ -12,7 +12,7 @@ Analisi completa: https://claude.ai/artifact/L6gUHP8dfrrEAYcFz7qQNv
   schede bianche senza ombre, un solo verde petrolio (`--verde`) con accento menta (`--menta`), un solo font
   (Plus Jakarta Sans, ospitato in `wwwroot/fonts`). Elementi tipici: "tessera" verde dell'inquilino (`Componenti/Tessera.razor`),
   azioni con icone in cerchi, elenchi a righe con avatar tondi, pillole menta, segmenti per i filtri, grafico ad anello
-  (`Componenti/Ciambella.razor`), barra in basso con il pulsante QR al centro. Icone SVG in `Componenti/Icona.razor`.
+  (`Componenti/Ciambella.razor`), barra in basso con il pulsante verde "Segnala" (+) al centro. Icone SVG in `Componenti/Icona.razor`.
   Nessuna libreria UI esterna.
 - **Ruoli:** `inquilino` e `admin`. Chi si iscrive (nome, email, piano, interno) resta `in_attesa` finché l'admin non approva.
   Stati: `in_attesa`, `attivo`, `disattivato` (trasloco).
@@ -23,15 +23,19 @@ Analisi completa: https://claude.ai/artifact/L6gUHP8dfrrEAYcFz7qQNv
   la vede solo l'admin tramite `admin_elenco_utenti()`.
 - **Funzioni:** avvisi con conferma di lettura; segnalazioni con foto e stati (ricevuta, presa in carico, tecnico chiamato,
   risolta); chat comune; bacheca tra vicini; pannello admin (iscrizioni in attesa, inquilini, segnalazioni aperte, avvisi non letti).
-- **Punto forte:** QR code su ascensore, cancello, garage… aprono una segnalazione con il luogo già compilato,
-  pulsante "Succede anche a me" contro i doppioni, storico interventi per ogni impianto.
+- **Punto forte:** "Succede anche a me" contro i doppioni, luoghi già pronti in "Segnala un problema",
+  storico interventi per ogni impianto (utile in assemblea).
+- **QR code:** **niente QR sugli impianti** (deciso dall'utente: per 12 appartamenti non servono adesivi).
+  C'è un solo QR, quello per **entrare nell'app**: pagina admin `Pages/Admin/Invito.razor` (/admin/invito),
+  foglio da stampare per l'androne. Il QR è generato in C# da `Servizi/CodiceQr.cs` (nessuna libreria)
+  e disegnato in SVG da `Componenti/Qr.razor`. La colonna `impianti.codice` resta nello schema ma non è usata.
 
 ## Fasi
 
 1. ✅ Base, iscrizione, approvazione, pannello inquilini
 2. ✅ Avvisi e segnalazioni (con foto)
 3. Chat e bacheca
-4. QR code e storico impianti
+4. Storico impianti (pagina Impianti, interventi) — il QR di invito è già fatto
 5. Notifiche push e test con 2-3 vicini
 
 ## Struttura

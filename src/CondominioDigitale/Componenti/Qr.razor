@@ -1,0 +1,32 @@
+@* QR code disegnato in SVG (nero su bianco, con margine di 4 moduli come da standard). *@
+
+<svg class="@Classe" viewBox="0 0 @Lato @Lato" role="img" aria-label="@Descrizione"
+     shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">
+    <rect width="@Lato" height="@Lato" fill="#fff" />
+    <path d="@Percorso" fill="#000" />
+</svg>
+
+@code {
+    [Parameter, EditorRequired] public string Testo { get; set; } = "";
+    [Parameter] public string? Classe { get; set; }
+    [Parameter] public string Descrizione { get; set; } = "QR code";
+
+    private const int Margine = 4;
+    private int Lato;
+    private string Percorso = "";
+    private string? ultimo;
+
+    protected override void OnParametersSet()
+    {
+        if (Testo == ultimo) return;
+        ultimo = Testo;
+        var m = CodiceQr.Genera(Testo);
+        var n = m.GetLength(0);
+        Lato = n + 2 * Margine;
+        var sb = new System.Text.StringBuilder();
+        for (var y = 0; y < n; y++)
+            for (var x = 0; x < n; x++)
+                if (m[y, x]) sb.Append('M').Append(x + Margine).Append(',').Append(y + Margine).Append("h1v1h-1z");
+        Percorso = sb.ToString();
+    }
+}
