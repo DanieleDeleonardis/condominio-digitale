@@ -22,38 +22,65 @@
 else
 {
     var c = CategorieAnnuncio.Di(A.Categoria);
-    <article class="scheda">
+    <article class="scheda annuncio">
         <span class="pillola"><Icona Nome="@c.Icona" /> @c.Etichetta</span>
-        <h1 class="titolo-pagina" style="margin-top:.6rem">@A.Titolo</h1>
-        <div class="meta">
-            <span>@Formato.QuandoCompleto(A.CreatoIl)</span>
-            @if (A.AggiornatoIl - A.CreatoIl > TimeSpan.FromMinutes(1))
-            {
-                <span>· modificato @Formato.Quando(A.AggiornatoIl)</span>
-            }
-        </div>
+        <h1 class="titolo-pagina annuncio-titolo">@A.Titolo</h1>
         @if (!string.IsNullOrWhiteSpace(A.Testo))
         {
             <p class="testo-avviso">@A.Testo</p>
         }
-    </article>
 
-    <section class="scheda">
-        <div class="riga">
+        @* Chi l'ha pubblicato *@
+        <div class="riga annuncio-autore">
             <span class="avatar">@Formato.Iniziali(A.Autore?.Nome ?? "?")</span>
             <span class="riga-corpo">
-                <span class="riga-titolo">@(A.Autore?.Nome ?? "Ex vicino")</span>
-                @if (A.Autore is { } au)
-                {
-                    <span class="riga-sotto">@Formato.Piano(au.Piano) · Interno @au.Interno</span>
-                }
+                <span class="riga-titolo">@(A.Autore?.Nome ?? "Ex vicino")@(Mio ? " (tu)" : "")</span>
+                <span class="riga-sotto">
+                    @if (A.Autore is { } au)
+                    {
+                        @($"{Formato.Piano(au.Piano)} · Interno {au.Interno} · ")
+                    }
+                    @Formato.Quando(A.CreatoIl)@(A.AggiornatoIl - A.CreatoIl > TimeSpan.FromMinutes(1) ? " · modificato" : "")
+                </span>
             </span>
         </div>
+
+        @* Mi piace *@
+        <div class="annuncio-cuori">
+            @if (Mio)
+            {
+                <span class="cuore cuore-fermo"><Icona Nome="cuore-pieno" /> @MiPiaceA.Count</span>
+            }
+            else
+            {
+                <button class="cuore @(MiPiaceAMe ? "cuore-acceso" : "")" disabled="@InCorso" @onclick="CambiaMiPiace"
+                        aria-pressed="@(MiPiaceAMe ? "true" : "false")" aria-label="Mi piace">
+                    <Icona Nome="@(MiPiaceAMe ? "cuore-pieno" : "cuore")" /> @(MiPiaceAMe ? "Ti piace" : "Mi piace")
+                </button>
+            }
+            <span class="annuncio-cuori-testo">@TestoMiPiace</span>
+        </div>
+        @if (MiPiaceA.Count > 0)
+        {
+            <div class="annuncio-vicini">
+                @foreach (var m in MiPiaceA)
+                {
+                    <span class="vicino-chip" title="@m.Utente!.Nome">
+                        <span class="avatar avatar-mini">@Formato.Iniziali(m.Utente.Nome)</span>
+                        @PrimoNome(m.Utente.Nome) · int. @m.Utente.Interno
+                    </span>
+                }
+            </div>
+        }
+
         @if (!Mio && A.Autore is not null)
         {
-            <p class="nota" style="margin:.8rem 0 0">Ti interessa? Scrivi in chat o passa all'interno @A.Autore.Interno.</p>
+            <div class="annuncio-contatto">
+                <p class="nota">Ti interessa? Scrivi in chat o passa all'interno @A.Autore.Interno.</p>
+                <a class="btn btn-secondario btn-piccolo" href="chat"><Icona Nome="chat" /> Scrivi in chat</a>
+            </div>
         }
-    </section>
+    </article>
 
     @if (Mio || Sessione.Admin)
     {
@@ -75,18 +102,60 @@ else
     [Parameter] public long Id { get; set; }
 
     private Annuncio? A;
-    private bool NonTrovato, ChiediConferma;
+    private List<MiPiace> MiPiaceA = [];
+    private bool NonTrovato, ChiediConferma, InCorso;
 
     private bool Mio => A?.AutoreId == Sessione.Utente?.Id;
+    private bool MiPiaceAMe => MiPiaceA.Any(m => m.UtenteId == Sessione.Utente?.Id);
+
+    private static string PrimoNome(string nome) => nome.Split(' ')[0];
+
+    private string TestoMiPiace
+    {
+        get
+        {
+            var n = MiPiaceA.Count;
+            if (n == 0) return Mio ? "Ancora a nessuno" : "Sii il primo a dirlo";
+            if (MiPiaceAMe) return n == 1 ? "Piace a te" : $"Piace a te e ad altri {n - 1}";
+            return n == 1 ? "Piace a 1 vicino" : $"Piace a {n} vicini";
+        }
+    }
 
     protected override async Task OnParametersSetAsync()
     {
         try
         {
-            A = await Supabase.SelezionaUnoAsync<Annuncio>($"annunci?select={Annuncio.Colonne}&id=eq.{Id}");
+            var annuncio = Supabase.SelezionaUnoAsync<Annuncio>($"annunci?select={Annuncio.Colonne}&id=eq.{Id}");
+            var piace = Supabase.SelezionaAsync<MiPiace>($"annunci_mi_piace?select={MiPiace.Colonne}&annuncio_id=eq.{Id}&order=creato_il");
+            A = await annuncio;
             NonTrovato = A is null;
+            // Un vicino disattivato non è leggibile: il suo "mi piace" non si mostra.
+            MiPiaceA = (await piace).Where(m => m.Utente is not null).ToList();
         }
-        catch (ErroreSupabase e) { Toast.Errore(e.Message); NonTrovato = true; }
+        catch (ErroreSupabase e) { Toast.Errore(e.Message); NonTrovato = A is null; }
+    }
+
+    private async Task CambiaMiPiace()
+    {
+        var io = Sessione.Utente!.Id;
+        InCorso = true;
+        try
+        {
+            if (MiPiaceAMe)
+            {
+                await Supabase.EliminaAsync($"annunci_mi_piace?annuncio_id=eq.{Id}&utente_id=eq.{io}");
+                MiPiaceA.RemoveAll(m => m.UtenteId == io);
+            }
+            else
+            {
+                await Supabase.InserisciAsync("annunci_mi_piace", new { annuncio_id = Id });
+                var p = Sessione.Profilo!;
+                MiPiaceA.Add(new MiPiace { UtenteId = io, CreatoIl = DateTimeOffset.Now, Utente = new Autore { Nome = p.Nome, Piano = p.Piano, Interno = p.Interno } });
+            }
+        }
+        catch (ErroreSupabase e) when (e.Codice == "23505") { /* già messo da un altro dispositivo */ }
+        catch (ErroreSupabase e) { Toast.Errore(e.Message); }
+        finally { InCorso = false; }
     }
 
     private async Task Elimina()

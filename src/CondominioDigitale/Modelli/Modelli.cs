@@ -190,7 +190,9 @@ public sealed class RigaRealtime
 
 public sealed class Annuncio
 {
-    public const string Colonne = "id,autore_id,categoria,titolo,testo,creato_il,aggiornato_il,autore:profili(nome,piano,interno)";
+    // Tra annunci e profili ci sono due relazioni (autore e "mi piace"): l'autore va indicato con la chiave.
+    public const string Colonne = "id,autore_id,categoria,titolo,testo,creato_il,aggiornato_il," +
+        "autore:profili!annunci_autore_id_fkey(nome,piano,interno),mi_piace:annunci_mi_piace(count)";
 
     public long Id { get; set; }
     public Guid? AutoreId { get; set; }
@@ -200,6 +202,19 @@ public sealed class Annuncio
     public DateTimeOffset CreatoIl { get; set; }
     public DateTimeOffset AggiornatoIl { get; set; }
     public Autore? Autore { get; set; }
+    public List<Conteggio>? MiPiace { get; set; }
+
+    public int NumeroMiPiace => MiPiace?.FirstOrDefault()?.Count ?? 0;
+}
+
+/// <summary>Un "mi piace" a un annuncio, con il nome del vicino.</summary>
+public sealed class MiPiace
+{
+    public const string Colonne = "utente_id,creato_il,utente:profili(nome,piano,interno)";
+
+    public Guid UtenteId { get; set; }
+    public DateTimeOffset CreatoIl { get; set; }
+    public Autore? Utente { get; set; }
 }
 
 /// <summary>Le categorie della bacheca (devono coincidere con il check in schema.sql).</summary>

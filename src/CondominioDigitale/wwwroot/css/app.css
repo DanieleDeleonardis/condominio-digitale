@@ -1119,3 +1119,47 @@ h1:focus { outline: none; }
     text-align: center;
     box-sizing: border-box;
 }
+
+/* ---------- Annuncio: tutto in una scheda, con i "mi piace" ---------- */
+
+.annuncio-titolo { margin: .6rem 0 .5rem; }
+.annuncio .testo-avviso { margin-bottom: 1rem; }
+.annuncio-autore { padding: .9rem 0; border-top: 1px solid var(--linea); border-bottom: 1px solid var(--linea); }
+.annuncio-cuori { display: flex; align-items: center; gap: .75rem; margin-top: 1rem; }
+.annuncio-cuori-testo { font-size: .82rem; color: var(--testo-2); }
+.cuore {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    min-height: 40px;
+    padding: .4rem 1rem;
+    border: 1px solid var(--linea);
+    border-radius: 999px;
+    background: var(--superficie);
+    color: var(--testo);
+    font: inherit;
+    font-size: .85rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+.cuore .icona { width: 20px; height: 20px; color: var(--pericolo); }
+.cuore-acceso { background: var(--pericolo-tenue); border-color: var(--pericolo-tenue); color: var(--pericolo); }
+.cuore-acceso .icona { animation: battito .35s ease-out; }
+.cuore-fermo { cursor: default; padding-left: .8rem; }
+@keyframes battito { 50% { transform: scale(1.3); } }
+.annuncio-vicini { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .75rem; }
+.vicino-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    padding: .2rem .65rem .2rem .2rem;
+    border-radius: 999px;
+    background: var(--tenue);
+    font-size: .78rem;
+    color: var(--testo-2);
+}
+.avatar-mini { width: 24px; height: 24px; font-size: .58rem; }
+.annuncio-contatto { margin-top: 1.1rem; padding-top: 1rem; border-top: 1px solid var(--linea); display: flex; flex-direction: column; align-items: flex-start; gap: .6rem; }
+.annuncio-contatto .nota { margin: 0; }
+.riga-cuori { display: inline-flex; align-items: center; gap: .2rem; }
+.riga-cuori .icona { width: 13px; height: 13px; color: var(--pericolo); }

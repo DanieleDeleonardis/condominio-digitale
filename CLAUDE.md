@@ -22,7 +22,7 @@ Analisi completa: https://claude.ai/artifact/L6gUHP8dfrrEAYcFz7qQNv
   cancellazione dell'account dall'utente (Profilo) o dall'admin. L'email dei vicini non è leggibile (GRANT per colonna):
   la vede solo l'admin tramite `admin_elenco_utenti()`.
 - **Funzioni:** avvisi con conferma di lettura; segnalazioni con foto e stati (ricevuta, presa in carico, tecnico chiamato,
-  risolta); chat comune; bacheca tra vicini; pannello admin (iscrizioni in attesa, inquilini, segnalazioni aperte, avvisi non letti).
+  risolta); chat comune; bacheca tra vicini (con "mi piace": si vede a quali vicini interessa un annuncio); pannello admin (iscrizioni in attesa, inquilini, segnalazioni aperte, avvisi non letti).
 - **Punto forte:** "Succede anche a me" contro i doppioni, luoghi già pronti in "Segnala un problema",
   storico interventi per ogni impianto (utile in assemblea).
 - **QR code:** **niente QR sugli impianti** (deciso dall'utente: per 12 appartamenti non servono adesivi).
@@ -87,7 +87,8 @@ src/CondominioDigitale/
 - **Pallini:** `Contatori` apre un solo canale realtime su avvisi, messaggi, annunci e segnalazioni e ricalcola i
   conteggi (raggruppando gli eventi ravvicinati); senza realtime ricalcola ogni 20 s, le iscrizioni in attesa ogni minuto.
   Dopo un'azione che cambia un conteggio (conferma lettura, approvazione…) chiama `Contatori.Pianifica()`.
-- `messaggi` e `annunci` hanno una sola relazione con `profili`: l'autore si incorpora con `autore:profili(nome,piano,interno)`.
-  Un autore disattivato non è leggibile (RLS su profili): mostrare "Ex vicino".
+- `messaggi` ha una sola relazione con `profili`: l'autore si incorpora con `autore:profili(nome,piano,interno)`.
+  `annunci` ne ha due (autore e `annunci_mi_piace`): `autore:profili!annunci_autore_id_fkey(...)`,
+  conteggio con `mi_piace:annunci_mi_piace(count)`. Un autore disattivato non è leggibile (RLS su profili): mostrare "Ex vicino".
 - GitHub Pages: in `index.html` la base resta `<base href="/" />`; il workflow la sostituisce con `/<nome-repo>/`
   e ricalcola l'impronta di `index.html` in `service-worker-assets.js`. Se cambi il tag `<base>`, aggiorna anche il workflow.

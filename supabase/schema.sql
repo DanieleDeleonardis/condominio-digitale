@@ -298,6 +298,15 @@ create table if not exists public.annunci (
 );
 
 
+-- "Mi piace" agli annunci: si vede a quali vicini interessa, poi ci si scrive in chat o si bussa.
+create table if not exists public.annunci_mi_piace (
+  annuncio_id bigint not null references public.annunci (id) on delete cascade,
+  utente_id   uuid   not null default auth.uid() references public.profili (id) on delete cascade,
+  creato_il   timestamptz not null default now(),
+  primary key (annuncio_id, utente_id)
+);
+
+
 -- ---------------------------------------------------------------------
 -- 11. ISCRIZIONI ALLE NOTIFICHE PUSH (fase 5)
 -- ---------------------------------------------------------------------
@@ -351,7 +360,7 @@ grant select, insert, update, delete on
   public.impianti, public.avvisi, public.avvisi_letture,
   public.segnalazioni, public.segnalazioni_conferme, public.segnalazioni_foto,
   public.segnalazioni_aggiornamenti, public.interventi,
-  public.messaggi, public.annunci, public.notifiche_iscrizioni
+  public.messaggi, public.annunci, public.annunci_mi_piace, public.notifiche_iscrizioni
   to authenticated;
 
 
@@ -369,6 +378,7 @@ alter table public.segnalazioni_aggiornamenti enable row level security;
 alter table public.interventi                 enable row level security;
 alter table public.messaggi                   enable row level security;
 alter table public.annunci                    enable row level security;
+alter table public.annunci_mi_piace           enable row level security;
 alter table public.notifiche_iscrizioni       enable row level security;
 
 -- PROFILI ---------------------------------------------------------------
@@ -532,6 +542,19 @@ create policy annunci_delete on public.annunci for delete to authenticated
     (autore_id = (select auth.uid()) and (select public.utente_attivo()))
     or (select public.utente_admin())
   );
+
+-- Mi piace: li vedono tutti i vicini attivi; ognuno mette o toglie solo il proprio.
+drop policy if exists mi_piace_select on public.annunci_mi_piace;
+create policy mi_piace_select on public.annunci_mi_piace for select to authenticated
+  using ((select public.utente_attivo()));
+
+drop policy if exists mi_piace_insert on public.annunci_mi_piace;
+create policy mi_piace_insert on public.annunci_mi_piace for insert to authenticated
+  with check (utente_id = (select auth.uid()) and (select public.utente_attivo()));
+
+drop policy if exists mi_piace_delete on public.annunci_mi_piace;
+create policy mi_piace_delete on public.annunci_mi_piace for delete to authenticated
+  using (utente_id = (select auth.uid()) or (select public.utente_admin()));
 
 -- NOTIFICHE PUSH: ognuno gestisce solo le proprie iscrizioni.
 drop policy if exists notifiche_proprie on public.notifiche_iscrizioni;

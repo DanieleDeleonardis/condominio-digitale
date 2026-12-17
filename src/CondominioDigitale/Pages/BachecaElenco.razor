@@ -47,7 +47,13 @@ else
                         }
                         <span class="riga-sotto">@(a.Autore?.Nome ?? "Ex vicino") · @Formato.Quando(a.CreatoIl)</span>
                     </span>
-                    <span class="riga-destra"><span class="pillola">@c.Etichetta</span></span>
+                    <span class="riga-destra">
+                        <span class="pillola">@c.Etichetta</span>
+                        @if (a.NumeroMiPiace > 0)
+                        {
+                            <span class="riga-nota riga-cuori"><Icona Nome="cuore-pieno" /> @a.NumeroMiPiace</span>
+                        }
+                    </span>
                 </a>
             }
         </div>
