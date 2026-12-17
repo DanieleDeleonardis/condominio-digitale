@@ -1,6 +1,7 @@
 @inherits LayoutComponentBase
-@implements IDisposable
+@implements IAsyncDisposable
 @inject Sessione Sessione
+@inject Contatori Contatori
 @inject NavigationManager Nav
 
 @* Layout delle pagine riservate agli inquilini. Le pagine pubbliche usano PubblicoLayout. *@
@@ -51,13 +52,27 @@ else
                 <Icona Nome="casa" /><span>Casa</span>
             </NavLink>
             <NavLink href="avvisi" class="scheda-nav">
-                <Icona Nome="megafono" /><span>Avvisi</span>
+                <span class="nav-icona">
+                    <Icona Nome="megafono" />
+                    @if (Contatori.AvvisiNonLetti > 0)
+                    {
+                        <span class="nav-puntino">@Formato.Pallino(Contatori.AvvisiNonLetti)</span>
+                    }
+                </span>
+                <span>Avvisi</span>
             </NavLink>
             <NavLink href="segnalazioni/nuova" class="scheda-nav scheda-nav-centro" aria-label="Segnala un problema">
                 <span class="centro-tasto"><Icona Nome="piu" /></span>
             </NavLink>
             <NavLink href="chat" class="scheda-nav">
-                <Icona Nome="chat" /><span>Chat</span>
+                <span class="nav-icona">
+                    <Icona Nome="chat" />
+                    @if (Contatori.ChatNuovi > 0 && !InChat)
+                    {
+                        <span class="nav-puntino">@Formato.Pallino(Contatori.ChatNuovi)</span>
+                    }
+                </span>
+                <span>Chat</span>
             </NavLink>
             <NavLink href="profilo" class="scheda-nav">
                 <Icona Nome="persona" /><span>Profilo</span>
@@ -69,14 +84,30 @@ else
 <Toasts />
 
 @code {
+    // Mentre si è nella chat i messaggi nuovi si vedono già: niente pallino.
+    private bool InChat => Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0].TrimEnd('/') == "chat";
+
     protected override async Task OnInitializedAsync()
     {
         Sessione.Cambiata += Aggiorna;
+        Contatori.Cambiati += Ridisegna;
+        Nav.LocationChanged += CambioPagina;
         await Sessione.AssicuraInizializzataAsync();
         Controlla();
     }
 
     protected override void OnParametersSet() => Controlla();
+
+    protected override async Task OnAfterRenderAsync(bool primaVolta)
+    {
+        // I pallini partono solo per chi è collegato e approvato.
+        if (Sessione.Attivo && !Contatori.Avviato) await Contatori.AvviaAsync();
+        else if (!Sessione.Attivo && Contatori.Avviato) await Contatori.FermaAsync();
+    }
+
+    private void Ridisegna() => InvokeAsync(StateHasChanged);
+
+    private void CambioPagina(object? s, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e) => InvokeAsync(StateHasChanged);
 
     private void Controlla()
     {
@@ -98,5 +129,11 @@ else
         InvokeAsync(() => { StateHasChanged(); Controlla(); });
     }
 
-    public void Dispose() => Sessione.Cambiata -= Aggiorna;
+    public async ValueTask DisposeAsync()
+    {
+        Sessione.Cambiata -= Aggiorna;
+        Contatori.Cambiati -= Ridisegna;
+        Nav.LocationChanged -= CambioPagina;
+        await Contatori.FermaAsync();
+    }
 }

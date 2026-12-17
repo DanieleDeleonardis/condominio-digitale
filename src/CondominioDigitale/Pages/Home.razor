@@ -1,7 +1,8 @@
 @page "/"
 @inject Sessione Sessione
 @inject SupabaseClient Supabase
-@inject UltimiVisti UltimiVisti
+@inject Contatori Contatori
+@implements IDisposable
 
 <PageTitle>Condominio Digitale</PageTitle>
 
@@ -21,7 +22,14 @@
     <nav class="azioni" aria-label="Sezioni">
         @foreach (var a in Azioni)
         {
-            var badge = a.Link switch { "avvisi" => AvvisiNonLetti, "segnalazioni" => SegnalazioniAperte?.Count ?? 0, "chat" => ChatNuovi, "bacheca" => BachecaNuovi, _ => 0 };
+            var badge = a.Link switch
+            {
+                "avvisi" => Contatori.AvvisiNonLetti,
+                "segnalazioni" => Contatori.SegnalazioniAperte,
+                "chat" => Contatori.ChatNuovi,
+                "bacheca" => Contatori.BachecaNuovi,
+                _ => 0,
+            };
             <a class="azione @(a.Pronta ? "" : "azione-presto")" href="@a.Link">
                 <span class="azione-cerchio">
                     <Icona Nome="@a.Icona" />
@@ -38,9 +46,9 @@
             <a class="azione" href="admin">
                 <span class="azione-cerchio">
                     <Icona Nome="chiave" />
-                    @if (IscrizioniInAttesa > 0)
+                    @if (Contatori.IscrizioniInAttesa > 0)
                     {
-                        <span class="azione-puntino" title="Iscrizioni da approvare">@Formato.Pallino(IscrizioniInAttesa)</span>
+                        <span class="azione-puntino" title="Iscrizioni da approvare">@Formato.Pallino(Contatori.IscrizioniInAttesa)</span>
                     }
                 </span>
                 <span>Admin</span>
@@ -144,14 +152,20 @@
     private List<Segnalazione>? SegnalazioniAperte;
     private List<Segnalazione>? RisolteDiRecente;
     private HashSet<long> Letti = [];
-    private int AvvisiNonLetti;
-    private int IscrizioniInAttesa, ChatNuovi, BachecaNuovi;
 
     protected override async Task OnInitializedAsync()
     {
-        // Solo per l'admin: le iscrizioni da approvare (pallino sul cerchio Admin).
-        var riepilogo = Sessione.Admin ? CaricaRiepilogoAsync() : Task.CompletedTask;
-        var nuovi = CaricaNuoviAsync();
+        // Quando arriva qualcosa di nuovo (avviso, segnalazione…) gli elenchi si ricaricano da soli.
+        Contatori.Cambiati += Ricarica;
+        // Ricalcola i pallini a ogni apertura della Home (utile se il tempo reale non è collegato).
+        if (Contatori.Avviato) Contatori.Pianifica();
+        await CaricaAsync();
+    }
+
+    private void Ricarica() => InvokeAsync(async () => { await CaricaAsync(); StateHasChanged(); });
+
+    private async Task CaricaAsync()
+    {
         try
         {
             var avvisi = Supabase.SelezionaAsync<Avviso>("avvisi?select=id,titolo,in_evidenza,creato_il&order=creato_il.desc&limit=50");
@@ -163,7 +177,6 @@
                 $"segnalazioni?select={Segnalazione.Colonne}&stato=eq.risolta&risolta_il=gte.{dal}&order=risolta_il.desc&limit=3");
             var tutti = await avvisi;
             Letti = (await letture).Select(l => l.AvvisoId).ToHashSet();
-            AvvisiNonLetti = tutti.Count(a => !Letti.Contains(a.Id));
             UltimiAvvisi = tutti.OrderByDescending(a => !Letti.Contains(a.Id)).ThenByDescending(a => a.CreatoIl).Take(3).ToList();
             SegnalazioniAperte = await aperte;
             RisolteDiRecente = await risolte;
@@ -174,31 +187,9 @@
             SegnalazioniAperte ??= [];
             RisolteDiRecente ??= [];
         }
-        await riepilogo;
-        await nuovi;
     }
 
-    // Messaggi e annunci dei vicini arrivati dopo l'ultima visita (ricordata su questo telefono).
-    private async Task CaricaNuoviAsync()
-    {
-        var io = Sessione.Utente!.Id;
-        try
-        {
-            var chat = await UltimiVisti.LeggiAsync("chat");
-            var bacheca = await UltimiVisti.LeggiAsync("bacheca");
-            var m = Supabase.SelezionaAsync<RigaRealtime>($"messaggi?select=id&id=gt.{chat}&autore_id=neq.{io}&limit=10");
-            var a = Supabase.SelezionaAsync<RigaRealtime>($"annunci?select=id&id=gt.{bacheca}&autore_id=neq.{io}&limit=10");
-            ChatNuovi = (await m).Count;
-            BachecaNuovi = (await a).Count;
-        }
-        catch (ErroreSupabase) { }
-    }
-
-    private async Task CaricaRiepilogoAsync()
-    {
-        try { IscrizioniInAttesa = (await Supabase.RpcAsync<Riepilogo>("admin_riepilogo"))?.IscrizioniInAttesa ?? 0; }
-        catch (ErroreSupabase) { IscrizioniInAttesa = 0; }
-    }
+    public void Dispose() => Contatori.Cambiati -= Ricarica;
 
     private sealed record Azione(string Titolo, string Icona, string Link, bool Pronta);
 

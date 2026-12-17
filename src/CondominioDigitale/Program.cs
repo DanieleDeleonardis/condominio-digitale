@@ -17,5 +17,6 @@ builder.Services.AddScoped<SupabaseClient>();
 builder.Services.AddScoped<Sessione>();
 builder.Services.AddScoped<Toast>();
 builder.Services.AddScoped<UltimiVisti>();
+builder.Services.AddScoped<Contatori>();
 
 await builder.Build().RunAsync();

@@ -1099,3 +1099,23 @@ h1:focus { outline: none; }
 }
 .chat-invia:disabled { background: var(--tenue); color: var(--testo-3); cursor: default; }
 .chat-spazio { height: 70px; }
+
+/* Pallini sulla barra in basso (avvisi non letti, messaggi nuovi) */
+.nav-icona { position: relative; display: inline-flex; }
+.nav-puntino {
+    position: absolute;
+    top: -6px;
+    right: -10px;
+    min-width: 17px;
+    height: 17px;
+    padding: 0 4px;
+    border-radius: 999px;
+    border: 2px solid var(--superficie);
+    background: var(--pericolo);
+    color: #fff;
+    font-size: .6rem;
+    font-weight: 700;
+    line-height: 13px;
+    text-align: center;
+    box-sizing: border-box;
+}

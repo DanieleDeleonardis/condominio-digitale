@@ -47,7 +47,8 @@ src/CondominioDigitale/
   Servizi/SupabaseClient.cs   client minimo su HttpClient: Auth (/auth/v1) e REST (/rest/v1, RPC)
   Servizi/Sessione.cs         utente collegato + profilo; gestisce i link email (#access_token=…)
   Servizi/ErroreSupabase.cs   traduce gli errori in italiano
-  Servizi/UltimiVisti.cs      ultimo messaggio/annuncio visto (localStorage) per i pallini "nuovi" in Home
+  Servizi/UltimiVisti.cs      ultimo messaggio/annuncio visto (localStorage) per i pallini "nuovi"
+  Servizi/Contatori.cs        numeri dei pallini (Home e barra in basso), aggiornati in tempo reale; avviato da MainLayout
   wwwroot/js/realtime.js      client minimo Supabase Realtime (Phoenix su WebSocket) + aiuti di scorrimento
   Modelli/Modelli.cs          classi C# delle tabelle (snake_case via Servizi/Json.cs)
   Layout/MainLayout.razor     pagine riservate: guardia accesso/approvazione, barra schede in basso
@@ -83,6 +84,9 @@ src/CondominioDigitale/
   ricarica i messaggi con `id > ultimo` (così ha anche l'autore incorporato); su un DELETE toglie l'id.
   Se il realtime non è collegato, la chat si aggiorna ogni 20 secondi. Il token viene rinnovato e ripassato al canale.
   Una tabella nuova da ascoltare va aggiunta alla pubblicazione `supabase_realtime` in `schema.sql`.
+- **Pallini:** `Contatori` apre un solo canale realtime su avvisi, messaggi, annunci e segnalazioni e ricalcola i
+  conteggi (raggruppando gli eventi ravvicinati); senza realtime ricalcola ogni 20 s, le iscrizioni in attesa ogni minuto.
+  Dopo un'azione che cambia un conteggio (conferma lettura, approvazione…) chiama `Contatori.Pianifica()`.
 - `messaggi` e `annunci` hanno una sola relazione con `profili`: l'autore si incorpora con `autore:profili(nome,piano,interno)`.
   Un autore disattivato non è leggibile (RLS su profili): mostrare "Ex vicino".
 - GitHub Pages: in `index.html` la base resta `<base href="/" />`; il workflow la sostituisce con `/<nome-repo>/`

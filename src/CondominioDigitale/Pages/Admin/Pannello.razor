@@ -1,6 +1,7 @@
 @page "/admin"
 @inject SupabaseClient Supabase
 @inject Toast Toast
+@inject Contatori Contatori
 
 <PageTitle>Pannello admin · Condominio Digitale</PageTitle>
 
@@ -119,6 +120,7 @@
         try
         {
             await Supabase.RpcAsync("admin_imposta_stato", new { p_utente = u.Id, p_stato = StatoUtente.Attivo });
+        Contatori.Pianifica();
             Toast.Ok($"{u.Nome} ora può entrare.");
             await Carica();
         }
@@ -132,6 +134,7 @@
         try
         {
             await Supabase.RpcAsync("admin_elimina_utente", new { p_utente = u.Id });
+        Contatori.Pianifica();
             Toast.Ok("Iscrizione rifiutata.");
             await Carica();
         }

@@ -8,6 +8,9 @@ namespace CondominioDigitale.Servizi;
 /// </summary>
 public sealed class UltimiVisti(IJSRuntime js, Sessione sessione)
 {
+    /// <summary>Scatta quando si segna come visto qualcosa di nuovo (i pallini si aggiornano).</summary>
+    public event Action? Segnato;
+
     private string Chiave(string sezione) => $"cd.visto.{sezione}.{sessione.Utente?.Id}";
 
     public async Task<long> LeggiAsync(string sezione)
@@ -24,6 +27,7 @@ public sealed class UltimiVisti(IJSRuntime js, Sessione sessione)
     {
         if (id <= 0 || id <= await LeggiAsync(sezione)) return;
         try { await js.InvokeVoidAsync("localStorage.setItem", Chiave(sezione), id.ToString()); }
-        catch (JSException) { }
+        catch (JSException) { return; }
+        Segnato?.Invoke();
     }
 }

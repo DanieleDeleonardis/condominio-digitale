@@ -2,6 +2,7 @@
 @inject SupabaseClient Supabase
 @inject Sessione Sessione
 @inject Toast Toast
+@inject Contatori Contatori
 @inject NavigationManager Nav
 
 <PageTitle>Avviso · Condominio Digitale</PageTitle>
@@ -139,6 +140,7 @@ else
             MiaLettura = DateTimeOffset.Now;
             Letture[Sessione.Utente!.Id] = MiaLettura.Value;
             Toast.Ok("Lettura confermata. Grazie!");
+            Contatori.Pianifica();
         }
         catch (ErroreSupabase e) { Toast.Errore(e.Message); }
         finally { InCorso = false; }

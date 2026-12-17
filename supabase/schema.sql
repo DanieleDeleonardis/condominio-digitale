@@ -725,15 +725,15 @@ create policy foto_elimina on storage.objects for delete to authenticated
 
 
 -- =====================================================================
--- 17. REALTIME: la chat (e lo stato delle segnalazioni) arrivano in diretta.
---     Realtime rispetta le stesse regole RLS.
+-- 17. REALTIME: chat, avvisi, annunci e stato delle segnalazioni arrivano in diretta
+--     (messaggi nuovi e pallini sempre aggiornati). Realtime rispetta le stesse regole RLS.
 -- =====================================================================
 do $$
 declare
   t text;
 begin
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
-    foreach t in array array['messaggi', 'segnalazioni'] loop
+    foreach t in array array['messaggi', 'segnalazioni', 'avvisi', 'annunci'] loop
       if not exists (select 1 from pg_publication_tables
                      where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t) then
         execute format('alter publication supabase_realtime add table public.%I', t);

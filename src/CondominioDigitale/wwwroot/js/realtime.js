@@ -1,15 +1,15 @@
 // Client minimo per Supabase Realtime (protocollo Phoenix su WebSocket), senza librerie.
-// Ascolta le modifiche di una tabella (postgres_changes): il server applica le stesse regole RLS,
+// Ascolta le modifiche di una o più tabelle (postgres_changes): il server applica le stesse regole RLS,
 // quindi serve il token dell'utente collegato. Se la connessione cade si riconnette da solo;
 // lo stato (in diretta / no) viene comunicato a Blazor, che nel frattempo aggiorna ogni 20 secondi.
 (function () {
     class Canale {
-        constructor(url, chiave, token, tabella, dotnet) {
+        constructor(url, chiave, token, tabelle, dotnet) {
             this.url = url.replace(/^http/, 'ws') + '/realtime/v1/websocket?apikey=' + encodeURIComponent(chiave) + '&vsn=1.0.0';
             this.token = token;
-            this.tabella = tabella;
+            this.tabelle = Array.isArray(tabelle) ? tabelle : [tabelle];
             this.dotnet = dotnet;
-            this.argomento = 'realtime:' + tabella;
+            this.argomento = 'realtime:' + this.tabelle.join('-');
             this.contatore = 0;
             this.tentativi = 0;
             this.connesso = false;
@@ -47,7 +47,7 @@
                     config: {
                         broadcast: { self: false },
                         presence: { key: '' },
-                        postgres_changes: [{ event: '*', schema: 'public', table: this.tabella }],
+                        postgres_changes: this.tabelle.map(t => ({ event: '*', schema: 'public', table: t })),
                         private: false
                     },
                     access_token: this.token
@@ -68,7 +68,7 @@
                 } else if (m.event === 'postgres_changes' && m.payload && m.payload.data) {
                     const d = m.payload.data;
                     const riga = d.type === 'DELETE' ? d.old_record : d.record;
-                    this.dotnet.invokeMethodAsync('ModificaRealtime', d.type, JSON.stringify(riga || {})).catch(function () { });
+                    this.dotnet.invokeMethodAsync('ModificaRealtime', d.type, JSON.stringify(riga || {}), d.table || '').catch(function () { });
                 } else if (m.event === 'phx_error' || m.event === 'phx_close') {
                     ws.close();
                 }
@@ -100,8 +100,9 @@
     }
 
     window.cdRealtime = {
-        crea: function (url, chiave, token, tabella, dotnet) {
-            return new Canale(url, chiave, token, tabella, dotnet);
+        // tabelle: il nome di una tabella o un elenco (un solo canale per più tabelle).
+        crea: function (url, chiave, token, tabelle, dotnet) {
+            return new Canale(url, chiave, token, tabelle, dotnet);
         }
     };
 

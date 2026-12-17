@@ -2,6 +2,7 @@
 @inject SupabaseClient Supabase
 @inject Sessione Sessione
 @inject Toast Toast
+@inject Contatori Contatori
 
 <PageTitle>Inquilini · Condominio Digitale</PageTitle>
 
@@ -248,6 +249,7 @@
     private Task ImpostaStato(StatoUtente stato) => Esegui(async u =>
     {
         await Supabase.RpcAsync("admin_imposta_stato", new { p_utente = u.Id, p_stato = stato });
+        Contatori.Pianifica();
         return stato switch
         {
             StatoUtente.Attivo when u.Stato == StatoUtente.InAttesa => $"{u.Nome} ora può entrare.",
@@ -260,6 +262,7 @@
     {
         var nuovo = u.Ruolo == RuoloUtente.Admin ? RuoloUtente.Inquilino : RuoloUtente.Admin;
         await Supabase.RpcAsync("admin_imposta_ruolo", new { p_utente = u.Id, p_ruolo = nuovo });
+        Contatori.Pianifica();
         return nuovo == RuoloUtente.Admin ? $"{u.Nome} ora è amministratore." : $"{u.Nome} non è più amministratore.";
     });
 
@@ -268,6 +271,7 @@
         // Le foto nello storage non si cancellano via SQL: le toglie prima l'app.
         await Supabase.EliminaFotoUtenteAsync(u.Id);
         await Supabase.RpcAsync("admin_elimina_utente", new { p_utente = u.Id });
+        Contatori.Pianifica();
         Scelto = null;
         return "Account eliminato.";
     });
