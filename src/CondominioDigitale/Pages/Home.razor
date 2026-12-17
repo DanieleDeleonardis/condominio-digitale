@@ -35,7 +35,13 @@
         @if (Sessione.Admin)
         {
             <a class="azione" href="admin">
-                <span class="azione-cerchio"><Icona Nome="chiave" /></span>
+                <span class="azione-cerchio">
+                    <Icona Nome="chiave" />
+                    @if (IscrizioniInAttesa > 0)
+                    {
+                        <span class="azione-puntino" title="Iscrizioni da approvare">@IscrizioniInAttesa</span>
+                    }
+                </span>
                 <span>Admin</span>
             </a>
         }
@@ -138,9 +144,12 @@
     private List<Segnalazione>? RisolteDiRecente;
     private HashSet<long> Letti = [];
     private int AvvisiNonLetti;
+    private int IscrizioniInAttesa;
 
     protected override async Task OnInitializedAsync()
     {
+        // Solo per l'admin: le iscrizioni da approvare (pallino sul cerchio Admin).
+        var riepilogo = Sessione.Admin ? CaricaRiepilogoAsync() : Task.CompletedTask;
         try
         {
             var avvisi = Supabase.SelezionaAsync<Avviso>("avvisi?select=id,titolo,in_evidenza,creato_il&order=creato_il.desc&limit=50");
@@ -163,6 +172,13 @@
             SegnalazioniAperte ??= [];
             RisolteDiRecente ??= [];
         }
+        await riepilogo;
+    }
+
+    private async Task CaricaRiepilogoAsync()
+    {
+        try { IscrizioniInAttesa = (await Supabase.RpcAsync<Riepilogo>("admin_riepilogo"))?.IscrizioniInAttesa ?? 0; }
+        catch (ErroreSupabase) { IscrizioniInAttesa = 0; }
     }
 
     private sealed record Azione(string Titolo, string Icona, string Link, bool Pronta);
