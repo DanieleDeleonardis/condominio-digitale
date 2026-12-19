@@ -1,0 +1,31 @@
+@* Una data del calendario: icona della categoria, titolo, ora e a chi tocca il turno. *@
+@{
+    var c = CategorieEvento.Di(Data.Evento.Categoria);
+    var sotto = new List<string>();
+    if (MostraGiorno) sotto.Add(Formato.GiornoCalendario(Data.Giorno));
+    if (!string.IsNullOrEmpty(Data.Evento.Ora)) sotto.Add($"ore {Data.Evento.Ora}");
+    if (Data.Interno is { } i) sotto.Add(Nomi.TryGetValue(i, out var n) ? $"turno int. {i} · {n}" : $"turno int. {i}");
+    else if (!string.IsNullOrWhiteSpace(Data.Evento.Nota)) sotto.Add(Data.Evento.Nota);
+}
+<a class="riga @(Link is null ? "" : "riga-toccabile")" href="@Link">
+    <span class="avatar avatar-icona @(Mio ? "avatar-mio" : "")"><Icona Nome="@c.Icona" /></span>
+    <span class="riga-corpo">
+        <span class="riga-titolo">@Data.Evento.Titolo</span>
+        @if (sotto.Count > 0)
+        {
+            <span class="riga-sotto">@string.Join(" · ", sotto)</span>
+        }
+    </span>
+    @if (Mio)
+    {
+        <span class="riga-destra"><span class="pillola pillola-nuovo">Tocca a te</span></span>
+    }
+</a>
+
+@code {
+    [Parameter, EditorRequired] public Ricorrenze.Data Data { get; set; } = default!;
+    [Parameter] public bool Mio { get; set; }
+    [Parameter] public bool MostraGiorno { get; set; }
+    [Parameter] public Dictionary<string, string> Nomi { get; set; } = [];
+    [Parameter] public string? Link { get; set; }
+}

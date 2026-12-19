@@ -1,0 +1,192 @@
+@page "/calendario/nuovo"
+@page "/calendario/{Id:long}/modifica"
+@inject SupabaseClient Supabase
+@inject Toast Toast
+@inject NavigationManager Nav
+
+<PageTitle>@(Id is null ? "Nuovo evento" : "Modifica evento") · Condominio Digitale</PageTitle>
+
+<a class="link-indietro" href="calendario"><Icona Nome="indietro" /> @(Id is null ? "Nuovo evento" : "Modifica evento")</a>
+
+<SoloAdmin>
+@if (Pronto)
+{
+    <section class="scheda">
+        <form class="modulo" @onsubmit="Salva">
+            <div class="campo">
+                <span>Tipo</span>
+                <div class="scorciatoie">
+                    @foreach (var c in CategorieEvento.Tutte)
+                    {
+                        <button type="button" class="scorciatoia @(Categoria == c.Valore ? "scorciatoia-scelta" : "")" @onclick="() => Categoria = c.Valore">@c.Etichetta</button>
+                    }
+                </div>
+            </div>
+            <label class="campo">
+                <span>Titolo</span>
+                <input @bind="Titolo" maxlength="80" placeholder="@Suggerimento" required />
+            </label>
+            <div class="campi-affiancati">
+                <label class="campo">
+                    <span>@(Ripeti == "mai" ? "Giorno" : "Dal giorno")</span>
+                    <input type="date" @bind="Giorno" @bind:format="yyyy-MM-dd" required />
+                </label>
+                <label class="campo">
+                    <span>Ora <small>(facolt.)</small></span>
+                    <input type="time" @bind="Ora" />
+                </label>
+            </div>
+            <label class="campo">
+                <span>Si ripete</span>
+                <select @bind="Ripeti">
+                    @foreach (var (valore, etichetta) in CategorieEvento.Ripetizioni)
+                    {
+                        <option value="@valore">@etichetta</option>
+                    }
+                </select>
+            </label>
+            @if (Ripeti != "mai")
+            {
+                <label class="campo">
+                    <span>Fino al <small>(facoltativo)</small></span>
+                    <input type="date" @bind="FinoAl" @bind:format="yyyy-MM-dd" />
+                </label>
+
+                <div class="campo">
+                    <span>Turni a rotazione <small>(facoltativi)</small></span>
+                    <p class="nota" style="margin:0 0 .4rem">Tocca gli interni nell'ordine dei turni: il primo è di turno alla prima data (@Formato.GiornoCalendario(Giorno).ToLowerInvariant()), il secondo alla successiva, e così via.</p>
+                    <div class="scorciatoie">
+                        @foreach (var i in Interni)
+                        {
+                            var pos = Turno.IndexOf(i);
+                            <button type="button" class="scorciatoia @(pos >= 0 ? "scorciatoia-scelta" : "")" @onclick="() => CambiaTurno(i)">
+                                @(pos >= 0 ? $"{pos + 1}. " : "")int. @i
+                            </button>
+                        }
+                    </div>
+                    @if (Turno.Count > 0)
+                    {
+                        <button type="button" class="btn-link" style="margin-top:.4rem" @onclick="() => Turno.Clear()">Togli tutti i turni</button>
+                    }
+                </div>
+            }
+            <label class="campo">
+                <span>Nota <small>(facoltativa)</small></span>
+                <textarea @bind="Nota" maxlength="500" rows="3" placeholder="es. Mastelli in strada dalle 20 alle 24"></textarea>
+            </label>
+            @if (Errore is not null)
+            {
+                <p class="nota nota-errore" role="alert">@Errore</p>
+            }
+            <button type="submit" class="btn btn-primario btn-largo" disabled="@InCorso">
+                @(InCorso ? "Salvataggio…" : Id is null ? "Aggiungi al calendario" : "Salva modifiche")
+            </button>
+            @if (Id is not null)
+            {
+                <button type="button" class="btn btn-pericolo-testo btn-largo" @onclick="() => ChiediElimina = true">Elimina evento</button>
+            }
+        </form>
+    </section>
+}
+else
+{
+    <Caricamento />
+}
+</SoloAdmin>
+
+<Conferma @bind-Aperto="ChiediElimina" Titolo="Eliminare l'evento?" TestoConferma="Elimina" Pericolosa="true" AllaConferma="Elimina">
+    <p>Sparisce dal calendario con tutte le sue ripetizioni.</p>
+</Conferma>
+
+@code {
+    [Parameter] public long? Id { get; set; }
+
+    private string Categoria = "rifiuti", Titolo = "", Ripeti = "settimana", Nota = "";
+    private DateOnly Giorno = Ricorrenze.Oggi;
+    private DateOnly? FinoAl;
+    private TimeOnly? Ora;
+    private List<string> Turno = [];
+    private List<string> Interni = [];
+    private bool InCorso, Pronto, ChiediElimina;
+    private string? Errore;
+
+    private string Suggerimento => Categoria switch
+    {
+        "rifiuti" => "es. Carta e cartone",
+        "pulizie" => "es. Pulizia scale",
+        "scadenza" => "es. Rata condominiale",
+        "incontro" => "es. Assemblea ordinaria",
+        _ => "es. Lettura contatori",
+    };
+
+    protected override async Task OnParametersSetAsync()
+    {
+        try
+        {
+            // Interni dei vicini attivi, in ordine numerico quando possibile.
+            var vicini = await Supabase.SelezionaAsync<Profilo>($"profili?select={Profilo.Colonne}&stato=eq.attivo");
+            Interni = vicini.Select(v => v.Interno).Distinct()
+                .OrderBy(i => int.TryParse(i, out var n) ? n : int.MaxValue).ThenBy(i => i).ToList();
+
+            if (Id is not null)
+            {
+                var e = await Supabase.SelezionaUnoAsync<Evento>($"eventi?select={Evento.Colonne}&id=eq.{Id}");
+                if (e is null) { Nav.NavigateTo("calendario", replace: true); return; }
+                Categoria = e.Categoria; Titolo = e.Titolo; Giorno = e.Giorno; Ripeti = e.Ripeti;
+                FinoAl = e.FinoAl; Nota = e.Nota ?? ""; Turno = e.Turno?.ToList() ?? [];
+                Ora = TimeOnly.TryParse(e.Ora, out var o) ? o : null;
+                // Un interno non più abitato resta nel turno finché l'admin non lo toglie.
+                foreach (var i in Turno.Where(i => !Interni.Contains(i))) Interni.Add(i);
+            }
+            Pronto = true;
+        }
+        catch (ErroreSupabase e) { Toast.Errore(e.Message); }
+    }
+
+    private void CambiaTurno(string interno)
+    {
+        if (!Turno.Remove(interno)) Turno.Add(interno);
+    }
+
+    private async Task Salva()
+    {
+        Errore = Titolo.Trim().Length < 2 ? "Scrivi un titolo."
+            : FinoAl is { } f && Ripeti != "mai" && f < Giorno ? "La data di fine viene prima dell'inizio."
+            : null;
+        if (Errore is not null) return;
+
+        InCorso = true;
+        try
+        {
+            var conRipetizione = Ripeti != "mai";
+            var dati = new
+            {
+                categoria = Categoria,
+                titolo = Titolo.Trim(),
+                giorno = Formato.Iso(Giorno),
+                ora = Ora?.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture),
+                ripeti = Ripeti,
+                fino_al = conRipetizione && FinoAl is { } fine ? Formato.Iso(fine) : null,
+                nota = string.IsNullOrWhiteSpace(Nota) ? null : Nota.Trim(),
+                turno = conRipetizione && Turno.Count > 0 ? Turno.ToArray() : null,
+            };
+            if (Id is null) await Supabase.InserisciAsync("eventi", dati);
+            else await Supabase.AggiornaAsync($"eventi?id=eq.{Id}", dati);
+            Toast.Ok(Id is null ? "Evento aggiunto." : "Evento aggiornato.");
+            Nav.NavigateTo("calendario", replace: true);
+        }
+        catch (ErroreSupabase e) { Errore = e.Message; }
+        finally { InCorso = false; }
+    }
+
+    private async Task Elimina()
+    {
+        try
+        {
+            await Supabase.EliminaAsync($"eventi?id=eq.{Id}");
+            Toast.Ok("Evento eliminato.");
+            Nav.NavigateTo("calendario", replace: true);
+        }
+        catch (ErroreSupabase e) { Toast.Errore(e.Message); }
+    }
+}

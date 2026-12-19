@@ -23,6 +23,11 @@ Analisi completa: https://claude.ai/artifact/L6gUHP8dfrrEAYcFz7qQNv
   la vede solo l'admin tramite `admin_elenco_utenti()`.
 - **Funzioni:** avvisi con conferma di lettura; segnalazioni con foto e stati (ricevuta, presa in carico, tecnico chiamato,
   risolta); chat comune; bacheca tra vicini (con "mi piace": si vede a quali vicini interessa un annuncio); pannello admin (iscrizioni in attesa, inquilini, segnalazioni aperte, avvisi non letti).
+- **Vita di palazzo (fase 4):** `Pages/Pacchi.razor` ("Oggi sono a casa" = tabella `presenze`; un vicino registra un pacco
+  ritirato per un altro, il destinatario lo vede in Home e lo segna come preso); `Pages/Calendario.razor` + `EventoModulo.razor`
+  (solo admin crea eventi: rifiuti, pulizie, scadenze, incontri; ripetizioni e turni a rotazione tra interni calcolati in
+  `Servizi/Ricorrenze.cs`: la data k tocca a `turno[k % n]`); `Pages/Decisioni*.razor` (sondaggi consultivi, palesi o anonimi,
+  voto modificabile finché aperti; i totali arrivano da `conteggio_voti()` anche per gli anonimi; "le decisioni valide si prendono in assemblea").
 - **Punto forte:** "Succede anche a me" contro i doppioni, luoghi già pronti in "Segnala un problema",
   storico interventi per ogni impianto (utile in assemblea).
 - **QR code:** **niente QR sugli impianti** (deciso dall'utente: per 12 appartamenti non servono adesivi).
@@ -35,8 +40,9 @@ Analisi completa: https://claude.ai/artifact/L6gUHP8dfrrEAYcFz7qQNv
 1. ✅ Base, iscrizione, approvazione, pannello inquilini
 2. ✅ Avvisi e segnalazioni (con foto)
 3. ✅ Chat (in tempo reale) e bacheca
-4. Storico impianti (pagina Impianti, interventi) — il QR di invito è già fatto
-5. Notifiche push e test con 2-3 vicini
+4. ✅ Vita di palazzo: pacchi (chi è a casa, pacchi ritirati per un vicino), calendario con turni a rotazione, decisioni (sondaggi consultivi)
+5. Registro interventi: storico impianti (pagina Impianti, interventi) — niente QR sugli impianti
+6. Notifiche push e test con 2-3 vicini
 
 ## Struttura
 
@@ -84,11 +90,14 @@ src/CondominioDigitale/
   ricarica i messaggi con `id > ultimo` (così ha anche l'autore incorporato); su un DELETE toglie l'id.
   Se il realtime non è collegato, la chat si aggiorna ogni 20 secondi. Il token viene rinnovato e ripassato al canale.
   Una tabella nuova da ascoltare va aggiunta alla pubblicazione `supabase_realtime` in `schema.sql`.
-- **Pallini:** `Contatori` apre un solo canale realtime su avvisi, messaggi, annunci e segnalazioni e ricalcola i
+- **Pallini:** `Contatori` apre un solo canale realtime su avvisi, messaggi, annunci, segnalazioni, pacchi, sondaggi ed eventi e ricalcola i
   conteggi (raggruppando gli eventi ravvicinati); senza realtime ricalcola ogni 20 s, le iscrizioni in attesa ogni minuto.
   Dopo un'azione che cambia un conteggio (conferma lettura, approvazione…) chiama `Contatori.Pianifica()`.
 - `messaggi` ha una sola relazione con `profili`: l'autore si incorpora con `autore:profili(nome,piano,interno)`.
   `annunci` ne ha due (autore e `annunci_mi_piace`): `autore:profili!annunci_autore_id_fkey(...)`,
   conteggio con `mi_piace:annunci_mi_piace(count)`. Un autore disattivato non è leggibile (RLS su profili): mostrare "Ex vicino".
+- `pacchi` ha due relazioni con `profili`: `destinatario:profili!pacchi_destinatario_id_fkey(...)`, `custode:profili!pacchi_custode_id_fkey(...)`.
+  `sondaggi` ne ha due (autore e, tramite `voti`, i votanti): `autore:profili!sondaggi_autore_id_fkey(...)`.
+  Su `presenze`, `pacchi`, `sondaggi`, `voti` i permessi UPDATE sono per colonna (`consegnato_il`, `chiuso`, `opzione`).
 - GitHub Pages: in `index.html` la base resta `<base href="/" />`; il workflow la sostituisce con `/<nome-repo>/`
   e ricalcola l'impronta di `index.html` in `service-worker-assets.js`. Se cambi il tag `<base>`, aggiorna anche il workflow.

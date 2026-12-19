@@ -1,0 +1,91 @@
+@page "/decisioni/nuova"
+@inject SupabaseClient Supabase
+@inject Toast Toast
+@inject NavigationManager Nav
+
+<PageTitle>Nuova decisione · Condominio Digitale</PageTitle>
+
+<a class="link-indietro" href="decisioni"><Icona Nome="indietro" /> Nuova decisione</a>
+
+<section class="scheda">
+    <form class="modulo" @onsubmit="Salva">
+        <label class="campo">
+            <span>Domanda</span>
+            <input @bind="Domanda" maxlength="200" placeholder="es. Mettiamo una rastrelliera per le bici in cortile?" required />
+        </label>
+        <label class="campo">
+            <span>Dettagli <small>(facoltativi)</small></span>
+            <textarea @bind="Dettagli" maxlength="2000" rows="3" placeholder="Costi, preventivi, pro e contro…"></textarea>
+        </label>
+        <div class="campo">
+            <span>Risposte</span>
+            @for (var i = 0; i < Opzioni.Count; i++)
+            {
+                var k = i;
+                <div class="opzione-campo">
+                    <input @bind="Opzioni[k]" maxlength="80" placeholder="Risposta @(k + 1)" aria-label="Risposta @(k + 1)" />
+                    @if (Opzioni.Count > 2)
+                    {
+                        <button type="button" class="btn-icona" aria-label="Togli la risposta" @onclick="() => Opzioni.RemoveAt(k)"><Icona Nome="x" /></button>
+                    }
+                </div>
+            }
+            @if (Opzioni.Count < 6)
+            {
+                <button type="button" class="btn-link" @onclick="() => Opzioni.Add(string.Empty)">+ Aggiungi una risposta</button>
+            }
+        </div>
+        <label class="campo">
+            <span>Chiude il <small>(facoltativo)</small></span>
+            <input type="date" @bind="ChiudeIl" @bind:format="yyyy-MM-dd" min="@Formato.Iso(Ricorrenze.Oggi.AddDays(1))" />
+        </label>
+        <label class="interruttore">
+            <span>Voto anonimo<small>Si vedono solo i totali, non chi ha votato cosa</small></span>
+            <input type="checkbox" @bind="Anonimo" />
+        </label>
+        <p class="nota">È un sondaggio consultivo tra vicini: le decisioni valide restano quelle dell'assemblea.</p>
+        @if (Errore is not null)
+        {
+            <p class="nota nota-errore" role="alert">@Errore</p>
+        }
+        <button type="submit" class="btn btn-primario btn-largo" disabled="@InCorso">@(InCorso ? "Pubblicazione…" : "Proponi ai vicini")</button>
+    </form>
+</section>
+
+@code {
+    private string Domanda = "", Dettagli = "";
+    private List<string> Opzioni = ["Sì", "No"];
+    private DateOnly? ChiudeIl;
+    private bool Anonimo, InCorso;
+    private string? Errore;
+
+    private async Task Salva()
+    {
+        var opzioni = Opzioni.Select(o => o.Trim()).Where(o => o.Length > 0).ToArray();
+        Errore = Domanda.Trim().Length < 5 ? "La domanda deve avere almeno 5 caratteri."
+            : opzioni.Length < 2 ? "Servono almeno due risposte."
+            : opzioni.Distinct(StringComparer.OrdinalIgnoreCase).Count() != opzioni.Length ? "Ci sono due risposte uguali."
+            : ChiudeIl is { } c && c <= Ricorrenze.Oggi ? "La data di chiusura deve essere da domani in poi."
+            : null;
+        if (Errore is not null) return;
+
+        InCorso = true;
+        try
+        {
+            // Chiude alla fine del giorno scelto (ora locale).
+            DateTimeOffset? chiude = ChiudeIl is { } g ? new DateTimeOffset(g.ToDateTime(new TimeOnly(23, 59)), DateTimeOffset.Now.Offset) : null;
+            var nuovo = (await Supabase.InserisciAsync<Sondaggio>("sondaggi", new
+            {
+                domanda = Domanda.Trim(),
+                dettagli = string.IsNullOrWhiteSpace(Dettagli) ? null : Dettagli.Trim(),
+                opzioni,
+                anonimo = Anonimo,
+                chiude_il = chiude,
+            })).First();
+            Toast.Ok("Proposta pubblicata.");
+            Nav.NavigateTo($"decisioni/{nuovo.Id}", replace: true);
+        }
+        catch (ErroreSupabase e) { Errore = e.Message; }
+        finally { InCorso = false; }
+    }
+}

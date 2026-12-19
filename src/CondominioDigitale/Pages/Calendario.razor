@@ -1,0 +1,89 @@
+@page "/calendario"
+@inject SupabaseClient Supabase
+@inject Sessione Sessione
+@inject Toast Toast
+
+<PageTitle>Calendario · Condominio Digitale</PageTitle>
+
+<div class="testata-pagina">
+    <h1 class="titolo-pagina">Calendario</h1>
+    @if (Sessione.Admin)
+    {
+        <a class="btn btn-primario btn-piccolo" href="calendario/nuovo">+ Evento</a>
+    }
+</div>
+
+<div class="segmenti" role="tablist">
+    <button class="segmento @(SoloMiei ? "" : "segmento-attivo")" role="tab" @onclick="() => SoloMiei = false">Tutto</button>
+    <button class="segmento @(SoloMiei ? "segmento-attivo" : "")" role="tab" @onclick="() => SoloMiei = true">I miei turni</button>
+</div>
+
+@if (Eventi is null)
+{
+    <Caricamento Testo="Carico il calendario…" />
+}
+else if (Gruppi.Count == 0)
+{
+    <section class="scheda vuoto">
+        <div class="attesa-icona"><Icona Nome="calendario" /></div>
+        @if (SoloMiei)
+        {
+            <h2 class="titolo-sezione">Nessun turno per te</h2>
+            <p>Nelle prossime settimane non tocca a te. Goditela!</p>
+        }
+        else
+        {
+            <h2 class="titolo-sezione">Niente in programma</h2>
+            <p>Qui compaiono rifiuti, pulizie, scadenze e incontri del palazzo@(Sessione.Admin ? ": aggiungi il primo evento." : ".")</p>
+        }
+    </section>
+}
+else
+{
+    @foreach (var g in Gruppi)
+    {
+        <p class="etichetta-gruppo">@Formato.GiornoCalendario(g.Key)</p>
+        <section class="scheda">
+            <div class="lista">
+                @foreach (var d in g)
+                {
+                    <RigaEvento Data="d" Mio="d.Interno == MioInterno" Nomi="Nomi" Link="@(Sessione.Admin ? $"calendario/{d.Evento.Id}/modifica" : null)" />
+                }
+            </div>
+        </section>
+    }
+    <p class="nota nota-centro">Mostro le prossime @Settimane settimane.</p>
+}
+
+@code {
+    private const int Settimane = 8;
+    private List<Evento>? Eventi;
+    private Dictionary<string, string> Nomi = [];
+    private bool SoloMiei;
+
+    private string? MioInterno => Sessione.Profilo?.Interno;
+
+    private List<IGrouping<DateOnly, Ricorrenze.Data>> Gruppi =>
+        Ricorrenze.Espandi(Eventi!, Ricorrenze.Oggi, Ricorrenze.Oggi.AddDays(7 * Settimane))
+            .Where(d => !SoloMiei || d.Interno == MioInterno)
+            .GroupBy(d => d.Giorno).ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var eventi = Supabase.SelezionaAsync<Evento>($"eventi?select={Evento.Colonne}&order=giorno");
+            Nomi = await NomiInterniAsync(Supabase);
+            Eventi = await eventi;
+        }
+        catch (ErroreSupabase e) { Toast.Errore(e.Message); Eventi = []; }
+    }
+
+    /// <summary>Interno → nomi di chi ci abita (vicini attivi), per mostrare a chi tocca il turno.</summary>
+    public static async Task<Dictionary<string, string>> NomiInterniAsync(SupabaseClient supabase)
+    {
+        var vicini = await supabase.SelezionaAsync<Profilo>($"profili?select={Profilo.Colonne}&stato=eq.attivo&order=nome");
+        return vicini.GroupBy(v => v.Interno)
+            .ToDictionary(g => g.Key, g => string.Join(", ", g.Select(v => v.Nome.Split(' ')[0])));
+    }
+}

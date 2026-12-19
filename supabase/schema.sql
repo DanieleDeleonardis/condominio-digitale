@@ -308,7 +308,97 @@ create table if not exists public.annunci_mi_piace (
 
 
 -- ---------------------------------------------------------------------
--- 11. ISCRIZIONI ALLE NOTIFICHE PUSH (fase 5)
+-- 10.1 PACCHI TRA VICINI: "Oggi sono a casa" e "Ho ritirato il tuo pacco"
+-- ---------------------------------------------------------------------
+create table if not exists public.presenze (
+  utente_id uuid not null default auth.uid() references public.profili (id) on delete cascade,
+  giorno    date not null,            -- la data del telefono (ora italiana)
+  primary key (utente_id, giorno)
+);
+
+create table if not exists public.pacchi (
+  id              bigint generated always as identity primary key,
+  destinatario_id uuid not null references public.profili (id) on delete cascade,
+  custode_id      uuid not null default auth.uid() references public.profili (id) on delete cascade,
+  nota            text check (char_length(nota) <= 200),
+  creato_il       timestamptz not null default now(),
+  consegnato_il   timestamptz,
+  check (destinatario_id <> custode_id)
+);
+
+create index if not exists pacchi_aperti_idx on public.pacchi (destinatario_id) where consegnato_il is null;
+
+
+-- ---------------------------------------------------------------------
+-- 10.2 CALENDARIO E TURNI (rifiuti, pulizie, scadenze, incontri)
+--      Le ripetizioni e il turno di ogni data li calcola l'app:
+--      la data numero k tocca a turno[k % numero di interni].
+-- ---------------------------------------------------------------------
+create table if not exists public.eventi (
+  id        bigint generated always as identity primary key,
+  titolo    text not null check (char_length(titolo) between 2 and 80),
+  categoria text not null default 'altro' check (categoria in ('rifiuti', 'pulizie', 'scadenza', 'incontro', 'altro')),
+  giorno    date not null,
+  ora       text check (ora ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'),
+  ripeti    text not null default 'mai' check (ripeti in ('mai', 'settimana', 'due_settimane', 'mese')),
+  fino_al   date,
+  nota      text check (char_length(nota) <= 500),
+  turno     text[] check (turno is null or cardinality(turno) between 1 and 30),
+  autore_id uuid default auth.uid() references public.profili (id) on delete set null,
+  creato_il timestamptz not null default now()
+);
+
+
+-- ---------------------------------------------------------------------
+-- 10.3 DECISIONI: sondaggi consultivi tra vicini (le delibere valide
+--      restano quelle dell'assemblea). Un voto a persona, modificabile
+--      finché il sondaggio è aperto. Se anonimo, nessuno vede chi ha votato cosa.
+-- ---------------------------------------------------------------------
+create table if not exists public.sondaggi (
+  id        bigint generated always as identity primary key,
+  autore_id uuid default auth.uid() references public.profili (id) on delete set null,
+  domanda   text not null check (char_length(domanda) between 5 and 200),
+  dettagli  text check (char_length(dettagli) <= 2000),
+  opzioni   text[] not null check (cardinality(opzioni) between 2 and 6),
+  anonimo   boolean not null default false,
+  chiude_il timestamptz,
+  chiuso    boolean not null default false,
+  creato_il timestamptz not null default now()
+);
+
+create table if not exists public.voti (
+  sondaggio_id bigint not null references public.sondaggi (id) on delete cascade,
+  utente_id    uuid   not null default auth.uid() references public.profili (id) on delete cascade,
+  opzione      smallint not null check (opzione >= 0),
+  creato_il    timestamptz not null default now(),
+  primary key (sondaggio_id, utente_id)
+);
+
+-- Si può votare? (sondaggio aperto e opzione esistente). Usata dalle regole RLS sui voti.
+create or replace function public.voto_valido(p_sondaggio bigint, p_opzione smallint)
+returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select exists (
+    select 1 from public.sondaggi s
+    where s.id = p_sondaggio
+      and not s.chiuso
+      and (s.chiude_il is null or s.chiude_il > now())
+      and p_opzione < cardinality(s.opzioni)
+  );
+$$;
+
+-- I voti di un sondaggio palese sono visibili; di uno anonimo solo i propri.
+create or replace function public.sondaggio_palese(p_sondaggio bigint)
+returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select exists (select 1 from public.sondaggi where id = p_sondaggio and not anonimo);
+$$;
+
+
+-- ---------------------------------------------------------------------
+-- 11. ISCRIZIONI ALLE NOTIFICHE PUSH (fase 6)
 -- ---------------------------------------------------------------------
 create table if not exists public.notifiche_iscrizioni (
   id        bigint generated always as identity primary key,
@@ -360,8 +450,16 @@ grant select, insert, update, delete on
   public.impianti, public.avvisi, public.avvisi_letture,
   public.segnalazioni, public.segnalazioni_conferme, public.segnalazioni_foto,
   public.segnalazioni_aggiornamenti, public.interventi,
-  public.messaggi, public.annunci, public.annunci_mi_piace, public.notifiche_iscrizioni
+  public.messaggi, public.annunci, public.annunci_mi_piace, public.notifiche_iscrizioni,
+  public.eventi
   to authenticated;
+
+-- Fase 4: dove si può cambiare solo una colonna, il permesso è per colonna.
+revoke all on public.presenze, public.pacchi, public.sondaggi, public.voti from authenticated;
+grant select, insert, delete on public.presenze, public.pacchi, public.sondaggi, public.voti to authenticated;
+grant update (consegnato_il) on public.pacchi to authenticated;
+grant update (chiuso) on public.sondaggi to authenticated;
+grant update (opzione) on public.voti to authenticated;
 
 
 -- =====================================================================
@@ -379,6 +477,11 @@ alter table public.interventi                 enable row level security;
 alter table public.messaggi                   enable row level security;
 alter table public.annunci                    enable row level security;
 alter table public.annunci_mi_piace           enable row level security;
+alter table public.presenze                   enable row level security;
+alter table public.pacchi                     enable row level security;
+alter table public.eventi                     enable row level security;
+alter table public.sondaggi                   enable row level security;
+alter table public.voti                       enable row level security;
 alter table public.notifiche_iscrizioni       enable row level security;
 
 -- PROFILI ---------------------------------------------------------------
@@ -563,6 +666,95 @@ create policy notifiche_proprie on public.notifiche_iscrizioni for all to authen
   with check (utente_id = (select auth.uid()) and (select public.utente_attivo()));
 
 
+-- PRESENZE ("Oggi sono a casa") -------------------------------------------
+drop policy if exists presenze_select on public.presenze;
+create policy presenze_select on public.presenze for select to authenticated
+  using ((select public.utente_attivo()));
+
+drop policy if exists presenze_insert on public.presenze;
+create policy presenze_insert on public.presenze for insert to authenticated
+  with check (utente_id = (select auth.uid()) and (select public.utente_attivo()));
+
+drop policy if exists presenze_delete on public.presenze;
+create policy presenze_delete on public.presenze for delete to authenticated
+  using (utente_id = (select auth.uid()));
+
+-- PACCHI: li vedono solo chi li custodisce, il destinatario e l'admin -----
+drop policy if exists pacchi_select on public.pacchi;
+create policy pacchi_select on public.pacchi for select to authenticated
+  using (
+    ((select public.utente_attivo()) and (custode_id = (select auth.uid()) or destinatario_id = (select auth.uid())))
+    or (select public.utente_admin())
+  );
+
+drop policy if exists pacchi_insert on public.pacchi;
+create policy pacchi_insert on public.pacchi for insert to authenticated
+  with check (
+    custode_id = (select auth.uid()) and (select public.utente_attivo())
+    and exists (select 1 from public.profili p where p.id = destinatario_id and p.stato = 'attivo')
+  );
+
+-- "Consegnato": lo segna il destinatario o chi custodisce il pacco (solo la colonna consegnato_il).
+drop policy if exists pacchi_update on public.pacchi;
+create policy pacchi_update on public.pacchi for update to authenticated
+  using ((select public.utente_attivo()) and (custode_id = (select auth.uid()) or destinatario_id = (select auth.uid())))
+  with check (custode_id = (select auth.uid()) or destinatario_id = (select auth.uid()));
+
+drop policy if exists pacchi_delete on public.pacchi;
+create policy pacchi_delete on public.pacchi for delete to authenticated
+  using (custode_id = (select auth.uid()) or (select public.utente_admin()));
+
+-- CALENDARIO: lo leggono tutti i vicini attivi, lo gestisce l'admin -------
+drop policy if exists eventi_select on public.eventi;
+create policy eventi_select on public.eventi for select to authenticated
+  using ((select public.utente_attivo()));
+
+drop policy if exists eventi_admin on public.eventi;
+create policy eventi_admin on public.eventi for all to authenticated
+  using ((select public.utente_admin())) with check ((select public.utente_admin()));
+
+-- DECISIONI ---------------------------------------------------------------
+drop policy if exists sondaggi_select on public.sondaggi;
+create policy sondaggi_select on public.sondaggi for select to authenticated
+  using ((select public.utente_attivo()));
+
+drop policy if exists sondaggi_insert on public.sondaggi;
+create policy sondaggi_insert on public.sondaggi for insert to authenticated
+  with check (autore_id = (select auth.uid()) and (select public.utente_attivo()) and not chiuso);
+
+-- Chiudere un sondaggio (unica colonna modificabile): l'autore o l'admin.
+drop policy if exists sondaggi_update on public.sondaggi;
+create policy sondaggi_update on public.sondaggi for update to authenticated
+  using (((select public.utente_attivo()) and autore_id = (select auth.uid())) or (select public.utente_admin()));
+
+drop policy if exists sondaggi_delete on public.sondaggi;
+create policy sondaggi_delete on public.sondaggi for delete to authenticated
+  using (((select public.utente_attivo()) and autore_id = (select auth.uid())) or (select public.utente_admin()));
+
+drop policy if exists voti_select on public.voti;
+create policy voti_select on public.voti for select to authenticated
+  using (
+    utente_id = (select auth.uid())
+    or ((select public.utente_attivo()) and public.sondaggio_palese(sondaggio_id))
+  );
+
+drop policy if exists voti_insert on public.voti;
+create policy voti_insert on public.voti for insert to authenticated
+  with check (
+    utente_id = (select auth.uid()) and (select public.utente_attivo())
+    and public.voto_valido(sondaggio_id, opzione)
+  );
+
+drop policy if exists voti_update on public.voti;
+create policy voti_update on public.voti for update to authenticated
+  using (utente_id = (select auth.uid()) and (select public.utente_attivo()))
+  with check (utente_id = (select auth.uid()) and public.voto_valido(sondaggio_id, opzione));
+
+drop policy if exists voti_delete on public.voti;
+create policy voti_delete on public.voti for delete to authenticated
+  using (utente_id = (select auth.uid()) and public.voto_valido(sondaggio_id, 0::smallint));
+
+
 -- =====================================================================
 -- 15. FUNZIONI DELL'ADMIN (chiamate dall'app via RPC)
 --     Ognuna verifica da sola che chi chiama sia admin.
@@ -716,6 +908,24 @@ grant execute on function
   to authenticated;
 
 
+-- Risultati di tutti i sondaggi (anche anonimi): solo i totali per opzione.
+create or replace function public.conteggio_voti()
+returns table (sondaggio_id bigint, opzione smallint, voti bigint)
+language plpgsql stable security definer set search_path = ''
+as $$
+begin
+  if not public.utente_attivo() then
+    raise exception 'Non hai i permessi per questa operazione.' using errcode = '42501';
+  end if;
+  return query
+    select v.sondaggio_id, v.opzione, count(*) from public.voti v group by v.sondaggio_id, v.opzione;
+end;
+$$;
+
+revoke all on function public.conteggio_voti() from public, anon;
+grant execute on function public.conteggio_voti() to authenticated;
+
+
 -- =====================================================================
 -- 16. STORAGE: bucket privato "foto" (segnalazioni)
 --     Percorso dei file: <id utente>/<nome file>
@@ -748,7 +958,7 @@ create policy foto_elimina on storage.objects for delete to authenticated
 
 
 -- =====================================================================
--- 17. REALTIME: chat, avvisi, annunci e stato delle segnalazioni arrivano in diretta
+-- 17. REALTIME: chat, avvisi, annunci, pacchi, sondaggi, calendario e stato delle segnalazioni arrivano in diretta
 --     (messaggi nuovi e pallini sempre aggiornati). Realtime rispetta le stesse regole RLS.
 -- =====================================================================
 do $$
@@ -756,7 +966,7 @@ declare
   t text;
 begin
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
-    foreach t in array array['messaggi', 'segnalazioni', 'avvisi', 'annunci'] loop
+    foreach t in array array['messaggi', 'segnalazioni', 'avvisi', 'annunci', 'pacchi', 'sondaggi', 'eventi'] loop
       if not exists (select 1 from pg_publication_tables
                      where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t) then
         execute format('alter publication supabase_realtime add table public.%I', t);

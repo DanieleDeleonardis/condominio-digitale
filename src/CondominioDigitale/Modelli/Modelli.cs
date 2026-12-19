@@ -233,3 +233,109 @@ public static class CategorieAnnuncio
 
     public static Categoria Di(string valore) => Tutte.FirstOrDefault(c => c.Valore == valore) ?? Tutte[^1];
 }
+
+// ---------------------------------------------------------------------
+// Fase 4: vita di palazzo (pacchi, calendario e turni, decisioni)
+// ---------------------------------------------------------------------
+
+/// <summary>"Oggi sono a casa".</summary>
+public sealed class Presenza
+{
+    public const string Colonne = "utente_id,giorno,utente:profili(nome,piano,interno)";
+
+    public Guid UtenteId { get; set; }
+    public DateOnly Giorno { get; set; }
+    public Autore? Utente { get; set; }
+}
+
+/// <summary>Un pacco ritirato da un vicino per un altro.</summary>
+public sealed class Pacco
+{
+    // Due relazioni con profili (destinatario e custode): vanno indicate con la chiave.
+    public const string Colonne = "id,destinatario_id,custode_id,nota,creato_il,consegnato_il," +
+        "destinatario:profili!pacchi_destinatario_id_fkey(nome,piano,interno)," +
+        "custode:profili!pacchi_custode_id_fkey(nome,piano,interno)";
+
+    public long Id { get; set; }
+    public Guid DestinatarioId { get; set; }
+    public Guid CustodeId { get; set; }
+    public string? Nota { get; set; }
+    public DateTimeOffset CreatoIl { get; set; }
+    public DateTimeOffset? ConsegnatoIl { get; set; }
+    public Autore? Destinatario { get; set; }
+    public Autore? Custode { get; set; }
+}
+
+/// <summary>Un appuntamento del palazzo, eventualmente ripetuto e con turni a rotazione tra interni.</summary>
+public sealed class Evento
+{
+    public const string Colonne = "id,titolo,categoria,giorno,ora,ripeti,fino_al,nota,turno";
+
+    public long Id { get; set; }
+    public string Titolo { get; set; } = "";
+    public string Categoria { get; set; } = "altro";
+    public DateOnly Giorno { get; set; }
+    public string? Ora { get; set; }
+    public string Ripeti { get; set; } = "mai";
+    public DateOnly? FinoAl { get; set; }
+    public string? Nota { get; set; }
+    public string[]? Turno { get; set; }
+}
+
+public static class CategorieEvento
+{
+    public sealed record Categoria(string Valore, string Etichetta, string Icona);
+
+    public static readonly Categoria[] Tutte =
+    [
+        new("rifiuti", "Rifiuti", "cestino"),
+        new("pulizie", "Pulizie", "scopa"),
+        new("scadenza", "Scadenza", "clessidra"),
+        new("incontro", "Incontro", "persone"),
+        new("altro", "Altro", "calendario"),
+    ];
+
+    public static Categoria Di(string valore) => Tutte.FirstOrDefault(c => c.Valore == valore) ?? Tutte[^1];
+
+    public static readonly (string Valore, string Etichetta)[] Ripetizioni =
+    [
+        ("mai", "Una volta"), ("settimana", "Ogni settimana"), ("due_settimane", "Ogni 2 settimane"), ("mese", "Ogni mese"),
+    ];
+}
+
+/// <summary>Un sondaggio consultivo tra vicini.</summary>
+public sealed class Sondaggio
+{
+    public const string Colonne = "id,autore_id,domanda,dettagli,opzioni,anonimo,chiude_il,chiuso,creato_il,autore:profili!sondaggi_autore_id_fkey(nome,piano,interno)";
+
+    public long Id { get; set; }
+    public Guid? AutoreId { get; set; }
+    public string Domanda { get; set; } = "";
+    public string? Dettagli { get; set; }
+    public string[] Opzioni { get; set; } = [];
+    public bool Anonimo { get; set; }
+    public DateTimeOffset? ChiudeIl { get; set; }
+    public bool Chiuso { get; set; }
+    public DateTimeOffset CreatoIl { get; set; }
+    public Autore? Autore { get; set; }
+
+    public bool Aperto => !Chiuso && (ChiudeIl is null || ChiudeIl > DateTimeOffset.Now);
+}
+
+public sealed class Voto
+{
+    public const string Colonne = "sondaggio_id,utente_id,opzione,utente:profili(nome,piano,interno)";
+
+    public long SondaggioId { get; set; }
+    public Guid UtenteId { get; set; }
+    public short Opzione { get; set; }
+    public Autore? Utente { get; set; }
+}
+
+/// <summary>Riga di conteggio_voti(): totale dei voti per opzione (anche nei sondaggi anonimi).</summary>
+public sealed class ConteggioVoti
+{
+    public long SondaggioId { get; set; }
+    public short Opzione { get; set; }
+    public int Voti { get; set; }
+}

@@ -106,4 +106,20 @@ public static class Formato
 
     /// <summary>Numero per i pallini: oltre 9 diventa "9+".</summary>
     public static string Pallino(int n) => n > 9 ? "9+" : n.ToString();
+
+    private static readonly string[] GiorniSettimana = ["domenica", "lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato"];
+
+    /// <summary>"Oggi", "Domani", "lunedì 22 dicembre" (con l'anno se diverso): intestazioni del calendario.</summary>
+    public static string GiornoCalendario(DateOnly d)
+    {
+        var oggi = DateOnly.FromDateTime(DateTime.Now);
+        if (d == oggi) return "Oggi";
+        if (d == oggi.AddDays(1)) return "Domani";
+        var testo = $"{GiorniSettimana[(int)d.DayOfWeek]} {d.Day} {Mesi[d.Month - 1]}";
+        testo = char.ToUpperInvariant(testo[0]) + testo[1..];
+        return d.Year == oggi.Year ? testo : $"{testo} {d.Year}";
+    }
+
+    /// <summary>Data per i campi input type=date (aaaa-mm-gg).</summary>
+    public static string Iso(DateOnly d) => d.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
 }

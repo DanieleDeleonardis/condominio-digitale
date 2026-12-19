@@ -1,0 +1,272 @@
+@page "/pacchi"
+@implements IDisposable
+@inject SupabaseClient Supabase
+@inject Sessione Sessione
+@inject Contatori Contatori
+@inject Toast Toast
+
+<PageTitle>Pacchi · Condominio Digitale</PageTitle>
+
+<div class="testata-pagina">
+    <h1 class="titolo-pagina">Pacchi</h1>
+</div>
+
+@if (Caricato)
+{
+    @* Chi è a casa oggi: il corriere può lasciare il pacco a loro *@
+    <section class="scheda">
+        <label class="interruttore">
+            <span>Oggi sono a casa<small>I vicini sapranno che possono lasciare a te i loro pacchi</small></span>
+            <input type="checkbox" checked="@SonoACasa" disabled="@InCorso" @onchange="CambiaPresenza" />
+        </label>
+        <p class="etichetta-gruppo">A casa oggi</p>
+        @if (ACasa.Count == 0)
+        {
+            <p class="nota">Nessuno l'ha ancora indicato.</p>
+        }
+        else
+        {
+            <div class="annuncio-vicini">
+                @foreach (var p in ACasa)
+                {
+                    <span class="vicino-chip">
+                        <span class="avatar avatar-mini">@Formato.Iniziali(p.Utente!.Nome)</span>
+                        @(p.UtenteId == Io ? "Tu" : PrimoNome(p.Utente.Nome)) · int. @p.Utente.Interno
+                    </span>
+                }
+            </div>
+        }
+    </section>
+
+    @* Pacchi che un vicino ha ritirato per me *@
+    @if (PerMe.Count > 0)
+    {
+        <section class="scheda scheda-evidenza">
+            <h2 class="titolo-sezione">Un vicino ha il tuo pacco</h2>
+            <div class="lista">
+                @foreach (var p in PerMe)
+                {
+                    <div class="riga" @key="p.Id">
+                        <span class="avatar avatar-icona"><Icona Nome="pacco" /></span>
+                        <span class="riga-corpo">
+                            <span class="riga-titolo">Da @(p.Custode?.Nome ?? "un vicino")@(p.Custode is { } c ? $" · int. {c.Interno}" : "")</span>
+                            <span class="riga-sotto">@(string.IsNullOrWhiteSpace(p.Nota) ? "" : $"{p.Nota} · ")@Formato.Quando(p.CreatoIl)</span>
+                        </span>
+                        <button class="btn btn-primario btn-piccolo" disabled="@InCorso" @onclick="() => Consegnato(p)">L'ho preso</button>
+                    </div>
+                }
+            </div>
+            @if (PerMe.FirstOrDefault()?.Custode is { } primo)
+            {
+                <p class="nota" style="margin:.8rem 0 0">Passa all'interno @primo.Interno (@Formato.Piano(primo.Piano).ToLowerInvariant()) o scrivi in chat per accordarti.</p>
+            }
+        </section>
+    }
+
+    @* Pacchi che custodisco io *@
+    <section class="scheda">
+        <div class="scheda-testata">
+            <h2 class="titolo-sezione">Custodisci tu</h2>
+        </div>
+        @if (Custoditi.Count == 0)
+        {
+            <p class="nota">Nessun pacco da consegnare.</p>
+        }
+        else
+        {
+            <div class="lista">
+                @foreach (var p in Custoditi)
+                {
+                    <div class="riga" @key="p.Id">
+                        <span class="avatar avatar-icona"><Icona Nome="pacco" /></span>
+                        <span class="riga-corpo">
+                            <span class="riga-titolo">Per @(p.Destinatario?.Nome ?? "un ex vicino")@(p.Destinatario is { } d ? $" · int. {d.Interno}" : "")</span>
+                            <span class="riga-sotto">@(string.IsNullOrWhiteSpace(p.Nota) ? "" : $"{p.Nota} · ")@Formato.Quando(p.CreatoIl)</span>
+                        </span>
+                        <span class="riga-destra">
+                            <button class="btn btn-secondario btn-piccolo" disabled="@InCorso" @onclick="() => Consegnato(p)">Consegnato</button>
+                            <button class="btn-link riga-nota" @onclick="() => DaTogliere = p">Annulla</button>
+                        </span>
+                    </div>
+                }
+            </div>
+        }
+        <button class="btn btn-primario btn-largo" style="margin-top:.9rem" @onclick="() => ModuloAperto = true">
+            <Icona Nome="pacco" /> Ho ritirato un pacco per un vicino
+        </button>
+    </section>
+
+    @if (Recenti.Count > 0)
+    {
+        <section class="scheda">
+            <h2 class="titolo-sezione">Consegnati di recente</h2>
+            <div class="lista">
+                @foreach (var p in Recenti)
+                {
+                    var perMe = p.DestinatarioId == Io;
+                    <div class="riga riga-spenta">
+                        <span class="avatar avatar-icona"><Icona Nome="spunta" /></span>
+                        <span class="riga-corpo">
+                            <span class="riga-titolo">@(perMe ? $"Da {p.Custode?.Nome ?? "un vicino"}" : $"Per {p.Destinatario?.Nome ?? "un ex vicino"}")</span>
+                            <span class="riga-sotto">Consegnato @Formato.Quando(p.ConsegnatoIl!.Value)</span>
+                        </span>
+                    </div>
+                }
+            </div>
+        </section>
+    }
+}
+else
+{
+    <Caricamento Testo="Controllo i pacchi…" />
+}
+
+@if (ModuloAperto)
+{
+    <div class="velo" @onclick="() => ModuloAperto = false"></div>
+    <form class="foglio" role="dialog" aria-modal="true" @onsubmit="Registra">
+        <div class="foglio-maniglia"></div>
+        <h2 class="titolo-sezione">Hai ritirato un pacco</h2>
+        <p class="foglio-testo">Il vicino vedrà subito che il suo pacco è da te.</p>
+        <div class="modulo">
+            <label class="campo">
+                <span>Per chi?</span>
+                <select @bind="Destinatario" required>
+                    <option value="">Scegli il vicino…</option>
+                    @foreach (var v in Vicini)
+                    {
+                        <option value="@v.Id">Int. @v.Interno · @v.Nome (@Formato.PianoBreve(v.Piano))</option>
+                    }
+                </select>
+            </label>
+            <label class="campo">
+                <span>Nota <small>(facoltativa)</small></span>
+                <input @bind="Nota" maxlength="200" placeholder="es. Amazon, scatola media" />
+            </label>
+        </div>
+        <div class="foglio-azioni">
+            <button type="submit" class="btn btn-primario" disabled="@(InCorso || string.IsNullOrEmpty(Destinatario))">Avvisa il vicino</button>
+            <button type="button" class="btn btn-testo" @onclick="() => ModuloAperto = false">Annulla</button>
+        </div>
+    </form>
+}
+
+<Conferma Aperto="DaTogliere is not null" ApertoChanged="v => { if (!v) DaTogliere = null; }"
+          Titolo="Annullare questo pacco?" TestoConferma="Annulla il pacco" Pericolosa="true" AllaConferma="Togli">
+    <p>Usalo se l'hai registrato per sbaglio: @(DaTogliere?.Destinatario?.Nome ?? "il vicino") non lo vedrà più.</p>
+</Conferma>
+
+@code {
+    private List<Presenza> ACasa = [];
+    private List<Pacco> PerMe = [], Custoditi = [], Recenti = [];
+    private List<Profilo> Vicini = [];
+    private bool Caricato, InCorso, ModuloAperto;
+    private string Destinatario = "", Nota = "";
+    private Pacco? DaTogliere;
+
+    private Guid Io => Sessione.Utente!.Id;
+    private bool SonoACasa => ACasa.Any(p => p.UtenteId == Io);
+    private static string Oggi => Formato.Iso(Ricorrenze.Oggi);
+    private static string PrimoNome(string nome) => nome.Split(' ')[0];
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Se un vicino registra un pacco per me mentre sono qui, la pagina si aggiorna.
+        Contatori.Cambiati += Ricarica;
+        await CaricaAsync();
+    }
+
+    private void Ricarica() => InvokeAsync(async () => { await CaricaAsync(); StateHasChanged(); });
+
+    private async Task CaricaAsync()
+    {
+        try
+        {
+            var settimanaFa = DateTimeOffset.UtcNow.AddDays(-7).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'");
+            var presenze = Supabase.SelezionaAsync<Presenza>($"presenze?select={Presenza.Colonne}&giorno=eq.{Oggi}");
+            var aperti = Supabase.SelezionaAsync<Pacco>($"pacchi?select={Pacco.Colonne}&consegnato_il=is.null&or=(destinatario_id.eq.{Io},custode_id.eq.{Io})&order=creato_il.desc");
+            var recenti = Supabase.SelezionaAsync<Pacco>($"pacchi?select={Pacco.Colonne}&consegnato_il=gte.{settimanaFa}&or=(destinatario_id.eq.{Io},custode_id.eq.{Io})&order=consegnato_il.desc&limit=5");
+
+            ACasa = (await presenze).Where(p => p.Utente is not null).OrderBy(p => p.Utente!.Piano).ThenBy(p => p.Utente!.Interno).ToList();
+            var tutti = await aperti;
+            PerMe = tutti.Where(p => p.DestinatarioId == Io).ToList();
+            Custoditi = tutti.Where(p => p.CustodeId == Io).ToList();
+            Recenti = await recenti;
+            Caricato = true;
+        }
+        catch (ErroreSupabase e) { Toast.Errore(e.Message); Caricato = true; }
+    }
+
+    private async Task CambiaPresenza()
+    {
+        InCorso = true;
+        try
+        {
+            if (SonoACasa) await Supabase.EliminaAsync($"presenze?utente_id=eq.{Io}&giorno=eq.{Oggi}");
+            else await Supabase.InserisciAsync("presenze", new { giorno = Oggi });
+            await CaricaAsync();
+        }
+        catch (ErroreSupabase e) when (e.Codice == "23505") { await CaricaAsync(); }
+        catch (ErroreSupabase e) { Toast.Errore(e.Message); }
+        finally { InCorso = false; }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool primaVolta)
+    {
+        // L'elenco dei vicini serve solo quando si apre il modulo.
+        if (ModuloAperto && Vicini.Count == 0)
+        {
+            try
+            {
+                Vicini = (await Supabase.SelezionaAsync<Profilo>($"profili?select={Profilo.Colonne}&stato=eq.attivo&id=neq.{Io}&order=piano,interno"));
+                StateHasChanged();
+            }
+            catch (ErroreSupabase e) { Toast.Errore(e.Message); }
+        }
+    }
+
+    private async Task Registra()
+    {
+        if (!Guid.TryParse(Destinatario, out var dest)) return;
+        InCorso = true;
+        try
+        {
+            await Supabase.InserisciAsync("pacchi", new { destinatario_id = dest, nota = string.IsNullOrWhiteSpace(Nota) ? null : Nota.Trim() });
+            var v = Vicini.FirstOrDefault(x => x.Id == dest);
+            Toast.Ok($"Fatto: {v?.Nome ?? "il vicino"} vedrà che il pacco è da te.");
+            ModuloAperto = false;
+            Destinatario = Nota = "";
+            await CaricaAsync();
+        }
+        catch (ErroreSupabase e) { Toast.Errore(e.Message); }
+        finally { InCorso = false; }
+    }
+
+    private async Task Consegnato(Pacco p)
+    {
+        InCorso = true;
+        try
+        {
+            await Supabase.AggiornaAsync($"pacchi?id=eq.{p.Id}", new { consegnato_il = DateTimeOffset.UtcNow });
+            Toast.Ok(p.DestinatarioId == Io ? "Bene, pacco ritirato!" : "Segnato come consegnato.");
+            await CaricaAsync();
+            Contatori.Pianifica();
+        }
+        catch (ErroreSupabase e) { Toast.Errore(e.Message); }
+        finally { InCorso = false; }
+    }
+
+    private async Task Togli()
+    {
+        if (DaTogliere is not { } p) return;
+        DaTogliere = null;
+        try
+        {
+            await Supabase.EliminaAsync($"pacchi?id=eq.{p.Id}");
+            await CaricaAsync();
+        }
+        catch (ErroreSupabase e) { Toast.Errore(e.Message); }
+    }
+
+    public void Dispose() => Contatori.Cambiati -= Ricarica;
+}

@@ -28,6 +28,8 @@
                 "segnalazioni" => Contatori.SegnalazioniAperte,
                 "chat" => Contatori.ChatNuovi,
                 "bacheca" => Contatori.BachecaNuovi,
+                "pacchi" => Contatori.PacchiPerMe,
+                "decisioni" => Contatori.DecisioniDaVotare,
                 _ => 0,
             };
             <a class="azione @(a.Pronta ? "" : "azione-presto")" href="@a.Link">
@@ -54,12 +56,36 @@
                 <span>Admin</span>
             </a>
         }
-        <a class="azione" href="profilo">
-            <span class="azione-cerchio"><Icona Nome="persona" /></span>
-            <span>Profilo</span>
-        </a>
     </nav>
 </section>
+
+@if (Contatori.PacchiPerMe > 0)
+{
+    <a class="banner" href="pacchi">
+        <span class="avatar avatar-icona"><Icona Nome="pacco" /></span>
+        <span class="riga-corpo">
+            <span class="riga-titolo">@(Contatori.PacchiPerMe == 1 ? "Un vicino ha un pacco per te" : $"I vicini hanno {Contatori.PacchiPerMe} pacchi per te")</span>
+            <span class="riga-sotto">Tocca per sapere da chi ritirarlo</span>
+        </span>
+        <Icona Nome="freccia" />
+    </a>
+}
+
+@if (InProgramma is { Count: > 0 })
+{
+    <section class="scheda">
+        <div class="scheda-testata">
+            <h2 class="titolo-sezione">In programma</h2>
+            <a class="scheda-link" href="calendario">Calendario <Icona Nome="freccia" /></a>
+        </div>
+        <div class="lista">
+            @foreach (var d in InProgramma)
+            {
+                <RigaEvento Data="d" Mio="d.Interno == Sessione.Profilo!.Interno" MostraGiorno="true" Nomi="NomiInterni" Link="calendario" />
+            }
+        </div>
+    </section>
+}
 
 <section class="scheda">
     <div class="scheda-testata">
@@ -152,6 +178,8 @@
     private List<Segnalazione>? SegnalazioniAperte;
     private List<Segnalazione>? RisolteDiRecente;
     private HashSet<long> Letti = [];
+    private List<Ricorrenze.Data>? InProgramma;
+    private Dictionary<string, string> NomiInterni = [];
 
     protected override async Task OnInitializedAsync()
     {
@@ -175,11 +203,19 @@
             var dal = DateTimeOffset.UtcNow.AddDays(-7).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'");
             var risolte = Supabase.SelezionaAsync<Segnalazione>(
                 $"segnalazioni?select={Segnalazione.Colonne}&stato=eq.risolta&risolta_il=gte.{dal}&order=risolta_il.desc&limit=3");
+            var eventi = Supabase.SelezionaAsync<Evento>($"eventi?select={Evento.Colonne}");
+            var nomi = Calendario.NomiInterniAsync(Supabase);
             var tutti = await avvisi;
             Letti = (await letture).Select(l => l.AvvisoId).ToHashSet();
             UltimiAvvisi = tutti.OrderByDescending(a => !Letti.Contains(a.Id)).ThenByDescending(a => a.CreatoIl).Take(3).ToList();
             SegnalazioniAperte = await aperte;
             RisolteDiRecente = await risolte;
+            // Prossimi 7 giorni: prima i turni che toccano a me, poi il resto in ordine di data.
+            var mio = Sessione.Profilo!.Interno;
+            InProgramma = Ricorrenze.Espandi(await eventi, Ricorrenze.Oggi, Ricorrenze.Oggi.AddDays(7))
+                .OrderByDescending(d => d.Interno == mio).ThenBy(d => d.Giorno).Take(3)
+                .OrderBy(d => d.Giorno).ToList();
+            NomiInterni = await nomi;
         }
         catch (ErroreSupabase)
         {
@@ -199,6 +235,9 @@
         new("Segnalazioni", "attrezzi", "segnalazioni", true),
         new("Chat", "chat", "chat", true),
         new("Bacheca", "bacheca", "bacheca", true),
+        new("Pacchi", "pacco", "pacchi", true),
+        new("Calendario", "calendario", "calendario", true),
+        new("Decisioni", "voto", "decisioni", true),
         new("Impianti", "griglia", "impianti", false),
     ];
 }

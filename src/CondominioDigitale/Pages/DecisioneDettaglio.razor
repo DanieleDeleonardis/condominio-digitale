@@ -1,0 +1,202 @@
+@page "/decisioni/{Id:long}"
+@inject SupabaseClient Supabase
+@inject Sessione Sessione
+@inject Contatori Contatori
+@inject Toast Toast
+@inject NavigationManager Nav
+
+<PageTitle>Decisione · Condominio Digitale</PageTitle>
+
+<a class="link-indietro" href="decisioni"><Icona Nome="indietro" /> Decisioni</a>
+
+@if (S is null)
+{
+    <Caricamento />
+}
+else
+{
+    <section class="scheda">
+        <div class="decisione-testata">
+            <span class="pillola @(S.Aperto ? "" : "pillola-spenta")">@(S.Aperto ? "Aperta" : "Conclusa")</span>
+            @if (S.Anonimo)
+            {
+                <span class="pillola pillola-spenta">Voto anonimo</span>
+            }
+        </div>
+        <h1 class="decisione-domanda">@S.Domanda</h1>
+        @if (!string.IsNullOrWhiteSpace(S.Dettagli))
+        {
+            <p class="testo-lungo">@S.Dettagli</p>
+        }
+        <p class="riga-sotto">
+            Proposta da @(S.Autore is { } a ? $"{a.Nome} · int. {a.Interno}" : "un ex vicino") · @Decisioni.Scadenza(S)
+        </p>
+
+        <div class="opzioni">
+            @for (var i = 0; i < S.Opzioni.Length; i++)
+            {
+                var indice = (short)i;
+                var voti = Conteggi.GetValueOrDefault(indice);
+                var perc = Totale == 0 ? 0 : (int)Math.Round(100.0 * voti / Totale);
+                var mio = MioVoto == indice;
+                <button class="opzione @(mio ? "opzione-mia" : "")" disabled="@(!S.Aperto || InCorso)" @onclick="() => Vota(indice)">
+                    @if (MostraRisultati)
+                    {
+                        <span class="opzione-barra" style="width:@(perc)%"></span>
+                    }
+                    <span class="opzione-testo">
+                        @if (mio)
+                        {
+                            <Icona Nome="spunta" />
+                        }
+                        @S.Opzioni[i]
+                    </span>
+                    @if (MostraRisultati)
+                    {
+                        <span class="opzione-numero">@perc% · @voti</span>
+                    }
+                </button>
+            }
+        </div>
+
+        @if (S.Aperto)
+        {
+            <p class="nota">
+                @if (MioVoto is null)
+                {
+                    @:Tocca una risposta per votare. I risultati compaiono dopo il tuo voto.
+                }
+                else
+                {
+                    @:Hai votato. Puoi cambiare idea finché la decisione è aperta.
+                    <button class="btn-link" @onclick="Ritira">Ritira il voto</button>
+                }
+            </p>
+        }
+        <p class="nota">@(Totale == 1 ? "1 vicino ha" : $"{Totale} vicini hanno") votato.</p>
+    </section>
+
+    @if (!S.Anonimo && MostraRisultati && Votanti.Count > 0)
+    {
+        <section class="scheda">
+            <h2 class="titolo-sezione">Chi ha votato</h2>
+            <div class="lista">
+                @foreach (var v in Votanti)
+                {
+                    <div class="riga">
+                        <span class="avatar">@Formato.Iniziali(v.Utente?.Nome ?? "?")</span>
+                        <span class="riga-corpo">
+                            <span class="riga-titolo">@(v.UtenteId == Io ? "Tu" : v.Utente?.Nome ?? "Ex vicino")</span>
+                            <span class="riga-sotto">@(v.Utente is { } u ? $"int. {u.Interno}" : "")</span>
+                        </span>
+                        <span class="riga-destra"><span class="pillola">@S.Opzioni.ElementAtOrDefault(v.Opzione)</span></span>
+                    </div>
+                }
+            </div>
+        </section>
+    }
+
+    <p class="nota nota-centro">È un sondaggio consultivo: le decisioni valide si prendono in assemblea.</p>
+
+    @if (PuoGestire)
+    {
+        <div class="azioni-fondo">
+            @if (S.Aperto)
+            {
+                <button class="btn btn-bordo btn-largo" disabled="@InCorso" @onclick="Chiudi">Chiudi la votazione</button>
+            }
+            <button class="btn btn-pericolo-testo btn-largo" @onclick="() => ChiediElimina = true">Elimina</button>
+        </div>
+    }
+}
+
+<Conferma @bind-Aperto="ChiediElimina" Titolo="Eliminare la decisione?" TestoConferma="Elimina" Pericolosa="true" AllaConferma="Elimina">
+    <p>Si cancellano anche tutti i voti.</p>
+</Conferma>
+
+@code {
+    [Parameter] public long Id { get; set; }
+
+    private Sondaggio? S;
+    private short? MioVoto;
+    private Dictionary<short, int> Conteggi = [];
+    private List<Voto> Votanti = [];
+    private bool InCorso, ChiediElimina;
+
+    private Guid Io => Sessione.Utente!.Id;
+    private int Totale => Conteggi.Values.Sum();
+    private bool MostraRisultati => MioVoto is not null || !S!.Aperto;
+    private bool PuoGestire => S!.AutoreId == Io || Sessione.Admin;
+
+    protected override Task OnParametersSetAsync() => CaricaAsync();
+
+    private async Task CaricaAsync()
+    {
+        try
+        {
+            var sondaggio = Supabase.SelezionaUnoAsync<Sondaggio>($"sondaggi?select={Sondaggio.Colonne}&id=eq.{Id}");
+            // Nei sondaggi anonimi la RLS restituisce solo il mio voto.
+            var voti = Supabase.SelezionaAsync<Voto>($"voti?select={Voto.Colonne}&sondaggio_id=eq.{Id}&order=creato_il");
+            var conteggi = Supabase.RpcAsync<List<ConteggioVoti>>("conteggio_voti");
+            var s = await sondaggio;
+            if (s is null) { Toast.Errore("Decisione non trovata."); Nav.NavigateTo("decisioni", replace: true); return; }
+            Votanti = await voti;
+            MioVoto = Votanti.FirstOrDefault(v => v.UtenteId == Io)?.Opzione;
+            Conteggi = ((await conteggi) ?? []).Where(c => c.SondaggioId == Id).ToDictionary(c => c.Opzione, c => c.Voti);
+            S = s;
+        }
+        catch (ErroreSupabase e) { Toast.Errore(e.Message); }
+    }
+
+    private async Task Vota(short opzione)
+    {
+        if (MioVoto == opzione) return;
+        InCorso = true;
+        try
+        {
+            if (MioVoto is null) await Supabase.InserisciAsync("voti", new { sondaggio_id = Id, opzione });
+            else await Supabase.AggiornaAsync($"voti?sondaggio_id=eq.{Id}&utente_id=eq.{Io}", new { opzione });
+            await CaricaAsync();
+            Contatori.Pianifica();
+        }
+        catch (ErroreSupabase e) { Toast.Errore(e.Message); await CaricaAsync(); }
+        finally { InCorso = false; }
+    }
+
+    private async Task Ritira()
+    {
+        try
+        {
+            await Supabase.EliminaAsync($"voti?sondaggio_id=eq.{Id}&utente_id=eq.{Io}");
+            await CaricaAsync();
+            Contatori.Pianifica();
+        }
+        catch (ErroreSupabase e) { Toast.Errore(e.Message); }
+    }
+
+    private async Task Chiudi()
+    {
+        InCorso = true;
+        try
+        {
+            await Supabase.AggiornaAsync($"sondaggi?id=eq.{Id}", new { chiuso = true });
+            Toast.Ok("Votazione chiusa.");
+            await CaricaAsync();
+            Contatori.Pianifica();
+        }
+        catch (ErroreSupabase e) { Toast.Errore(e.Message); }
+        finally { InCorso = false; }
+    }
+
+    private async Task Elimina()
+    {
+        try
+        {
+            await Supabase.EliminaAsync($"sondaggi?id=eq.{Id}");
+            Toast.Ok("Decisione eliminata.");
+            Contatori.Pianifica();
+            Nav.NavigateTo("decisioni", replace: true);
+        }
+        catch (ErroreSupabase e) { Toast.Errore(e.Message); }
+    }
+}

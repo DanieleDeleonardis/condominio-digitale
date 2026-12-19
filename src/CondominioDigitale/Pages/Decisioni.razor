@@ -1,0 +1,104 @@
+@page "/decisioni"
+@inject SupabaseClient Supabase
+@inject Sessione Sessione
+@inject Toast Toast
+
+<PageTitle>Decisioni · Condominio Digitale</PageTitle>
+
+<div class="testata-pagina">
+    <h1 class="titolo-pagina">Decisioni</h1>
+    <a class="btn btn-primario btn-piccolo" href="decisioni/nuova">+ Proposta</a>
+</div>
+
+<div class="segmenti" role="tablist">
+    <button class="segmento @(Concluse ? "" : "segmento-attivo")" role="tab" @onclick="() => Concluse = false">Aperte</button>
+    <button class="segmento @(Concluse ? "segmento-attivo" : "")" role="tab" @onclick="() => Concluse = true">Concluse</button>
+</div>
+
+@if (Sondaggi is null)
+{
+    <Caricamento Testo="Carico le decisioni…" />
+}
+else if (Visibili.Count == 0)
+{
+    <section class="scheda vuoto">
+        <div class="attesa-icona"><Icona Nome="voto" /></div>
+        @if (Concluse)
+        {
+            <h2 class="titolo-sezione">Nessuna decisione conclusa</h2>
+            <p>Qui restano i risultati dei sondaggi chiusi.</p>
+        }
+        else
+        {
+            <h2 class="titolo-sezione">Nessuna decisione aperta</h2>
+            <p>Proponi una domanda ai vicini: orari, piccole spese, come organizzarsi. È un parere, non una delibera.</p>
+        }
+    </section>
+}
+else
+{
+    <section class="scheda">
+        <div class="lista">
+            @foreach (var s in Visibili)
+            {
+                var votato = MieiVoti.Contains(s.Id);
+                var totale = Totali.GetValueOrDefault(s.Id);
+                <a class="riga riga-toccabile" href="decisioni/@s.Id">
+                    <span class="avatar avatar-icona"><Icona Nome="voto" /></span>
+                    <span class="riga-corpo">
+                        <span class="riga-titolo">@s.Domanda</span>
+                        <span class="riga-sotto">@(totale == 1 ? "1 voto" : $"{totale} voti") · @Scadenza(s)</span>
+                    </span>
+                    <span class="riga-destra">
+                        @if (!s.Aperto)
+                        {
+                            <span class="pillola pillola-spenta">Conclusa</span>
+                        }
+                        else if (votato)
+                        {
+                            <span class="pillola">Hai votato</span>
+                        }
+                        else
+                        {
+                            <span class="pillola pillola-nuovo">Da votare</span>
+                        }
+                    </span>
+                </a>
+            }
+        </div>
+    </section>
+}
+<p class="nota nota-centro">Sondaggi consultivi tra vicini: le decisioni valide si prendono in assemblea.</p>
+
+@code {
+    private List<Sondaggio>? Sondaggi;
+    private HashSet<long> MieiVoti = [];
+    private Dictionary<long, int> Totali = [];
+    private bool Concluse;
+
+    private List<Sondaggio> Visibili => Sondaggi!.Where(s => s.Aperto != Concluse).ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var io = Sessione.Utente!.Id;
+            var sondaggi = Supabase.SelezionaAsync<Sondaggio>($"sondaggi?select={Sondaggio.Colonne}&order=creato_il.desc&limit=100");
+            var voti = Supabase.SelezionaAsync<Voto>($"voti?select=sondaggio_id,utente_id,opzione&utente_id=eq.{io}");
+            var conteggi = Supabase.RpcAsync<List<ConteggioVoti>>("conteggio_voti");
+            Sondaggi = await sondaggi;
+            MieiVoti = (await voti).Select(v => v.SondaggioId).ToHashSet();
+            Totali = ((await conteggi) ?? []).GroupBy(c => c.SondaggioId).ToDictionary(g => g.Key, g => g.Sum(c => c.Voti));
+        }
+        catch (ErroreSupabase e) { Toast.Errore(e.Message); Sondaggi = []; }
+    }
+
+    public static string Scadenza(Sondaggio s)
+    {
+        if (s.Chiuso) return "chiusa";
+        if (s.ChiudeIl is not { } c) return $"proposta {Formato.Quando(s.CreatoIl)}";
+        if (c <= DateTimeOffset.Now) return $"chiusa il {Formato.Data(c)}";
+        var giorni = (DateOnly.FromDateTime(c.LocalDateTime).DayNumber - Ricorrenze.Oggi.DayNumber);
+        return giorni switch { 0 => "chiude oggi", 1 => "chiude domani", _ => $"chiude tra {giorni} giorni" };
+    }
+}
