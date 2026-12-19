@@ -53,9 +53,9 @@ else
             }
             else
             {
-                <button class="cuore @(MiPiaceAMe ? "cuore-acceso" : "")" disabled="@InCorso" @onclick="CambiaMiPiace"
-                        aria-pressed="@(MiPiaceAMe ? "true" : "false")" aria-label="Mi piace">
-                    <Icona Nome="@(MiPiaceAMe ? "cuore-pieno" : "cuore")" /> @(MiPiaceAMe ? "Ti piace" : "Mi piace")
+                <button class="cuore cuore-solo @(MiPiaceAMe ? "cuore-acceso" : "")" disabled="@InCorso" @onclick="CambiaMiPiace"
+                        aria-pressed="@(MiPiaceAMe ? "true" : "false")" aria-label="@(MiPiaceAMe ? "Togli mi piace" : "Mi piace")">
+                    <Icona Nome="@(MiPiaceAMe ? "cuore-pieno" : "cuore")" />
                 </button>
             }
             <span class="annuncio-cuori-testo">@TestoMiPiace</span>
